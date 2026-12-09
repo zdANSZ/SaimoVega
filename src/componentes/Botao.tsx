@@ -21,8 +21,8 @@ export const Botao = ({rotulo, aoEscolher, ativo, focoInicial, estilo, aoFocar, 
   return (
     <Pressable
       testID={testID}
-      accessibilityRole="button"
-      accessibilityLabel={rotulo}
+      role="button"
+      aria-label={rotulo}
       hasTVPreferredFocus={focoInicial}
       onFocus={() => {
         setFocado(true);

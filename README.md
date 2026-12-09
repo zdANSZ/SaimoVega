@@ -25,5 +25,18 @@ fundo é o `fundo_app.jpg` do TV Box.
 ## Módulos nativos
 Declarados em `manifest.toml` ([needs]): async storage (`IAsyncStorage__AsyncStorage_1`) e svg (`ISVG_0`). Sem a declaração o módulo chega nulo.
 
+## Versão de loja
+`LOJA = true` (src/versao.ts), como o TV Box da Play e o Roku da loja: sem Apoie, Eventos, addons nem
+endereços do Saimo; o conteúdo entra por Minhas listas (M3U ou usuário e senha). Para testar,
+`https://saimo-tv.com.br/demo.m3u` (vídeos de licença aberta; é o mesmo link do revisor da Play).
+
+## Código compartilhado
+`src/compartilhado/` são cópias de `Saimo-TV/src/utils` (leitorM3u, xtream, classificarM3u): a mesma
+leitura de listas do site e das TVs. Mudou lá, copiar de novo (fora do lint).
+
 ## Estado
-- Etapa 1: menu do topo igual ao do TV Box, Início, Ajustes (endereços), armazenamento, foco do controle.
+- Etapa 1: menu do topo igual ao do TV Box (ícones Material, avatar, relógio; Apoie/Eventos fora na loja),
+  fundo do app, Painel lateral (painel_lateral.xml), Ajustes com Minhas listas, formulário
+  Adicionar/Editar lista (dialogo_minha_lista.xml), Início vazio igual ao TV Box. Listas baixadas e lidas
+  (M3U e Xtream), canais guardados em /data (kepler-file-system).
+- Reinstalar o pacote de desenvolvimento apaga os dados do app (listas somem).

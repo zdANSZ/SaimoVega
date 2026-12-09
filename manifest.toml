@@ -13,6 +13,9 @@ target = "2.0"
 
 [needs]
 [[needs.module]]
+id = "/com.amazon.kepler.kepler_file_system_0@IKeplerFileSystem_0"
+
+[[needs.module]]
 id = "/com.amazon.kepler.svg_3@ISVG_0"
 
 [[needs.module]]

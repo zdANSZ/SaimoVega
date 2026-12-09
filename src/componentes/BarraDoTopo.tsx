@@ -3,6 +3,7 @@ import {Animated, Easing, Image, Pressable, StyleSheet, Text, View} from 'react-
 import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
 import {Icone, NomeIcone} from './Icone';
 import {cores, dp} from '../tema';
+import {LOJA} from '../versao';
 
 export type Aba =
   | 'perfil'
@@ -17,7 +18,8 @@ export type Aba =
   | 'ajustes';
 
 /** As abas do menu do topo, na ordem e com os ícones do TV Box (MenuGlobal.kt). */
-export const ABAS: {id: Aba; rotulo: string; icone: NomeIcone; soIcone?: boolean}[] = [
+type ItemAba = {id: Aba; rotulo: string; icone: NomeIcone; soIcone?: boolean};
+export const ABAS: ItemAba[] = ([] as ItemAba[]).concat([
   {id: 'buscar', rotulo: 'Buscar', icone: 'search'},
   {id: 'inicio', rotulo: 'Início', icone: 'home'},
   {id: 'aovivo', rotulo: 'Ao vivo', icone: 'live_tv'},
@@ -27,7 +29,7 @@ export const ABAS: {id: Aba; rotulo: string; icone: NomeIcone; soIcone?: boolean
   {id: 'radios', rotulo: 'Rádios', icone: 'radio'},
   {id: 'apoie', rotulo: 'Apoie', icone: 'favorite'},
   {id: 'ajustes', rotulo: 'Ajustes', icone: 'settings', soIcone: true},
-];
+]).filter((a) => !LOJA || (a.id !== 'apoie' && a.id !== 'eventos'));
 
 const ESCURO = '#0b0e14';
 
@@ -50,8 +52,8 @@ const AbaDoMenu = ({
   const cor = foco ? ESCURO : cores.texto;
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={rotulo}
+      role="button"
+      aria-label={rotulo}
       hasTVPreferredFocus={focoInicial}
       onFocus={() => setFoco(true)}
       onBlur={() => setFoco(false)}
@@ -71,6 +73,8 @@ const AbaApoie = ({aoEscolher}: {aoEscolher: () => void}) => {
   const [foco, setFoco] = useState(false);
   const t = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    // A cor de fundo não anima pelo driver nativo: fica no JS (é uma aba só).
+    // eslint-disable-next-line @amazon-devices/kepler/animated
     const laco = Animated.loop(Animated.timing(t, {toValue: 1, duration: 4000, easing: Easing.linear, useNativeDriver: false}));
     laco.start();
     return () => laco.stop();
@@ -86,8 +90,8 @@ const AbaApoie = ({aoEscolher}: {aoEscolher: () => void}) => {
   const cor = foco ? ESCURO : cores.texto;
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Apoie"
+      role="button"
+      aria-label="Apoie"
       onFocus={() => setFoco(true)}
       onBlur={() => setFoco(false)}
       onPress={aoEscolher}>
@@ -112,8 +116,8 @@ export const BarraDoTopo = ({aba, aoEscolher, relogio}: Props) => {
   return (
     <View style={estilos.barra}>
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Trocar de perfil"
+        role="button"
+        aria-label="Trocar de perfil"
         onFocus={() => setFocoPerfil(true)}
         onBlur={() => setFocoPerfil(false)}
         onPress={() => aoEscolher('perfil')}

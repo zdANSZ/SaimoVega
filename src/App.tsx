@@ -4,7 +4,7 @@ import {BarraDoTopo, Aba} from './componentes/BarraDoTopo';
 import {Inicio} from './telas/Inicio';
 import {Ajustes} from './telas/Ajustes';
 import {Aviso} from './telas/Aviso';
-import {Enderecos} from './core/enderecos';
+import {PainelRaiz} from './componentes/Painel';
 import {cores} from './tema';
 
 function horaAgora(): string {
@@ -16,11 +16,10 @@ export const App = () => {
   const [pronto, setPronto] = useState(false);
   const [aba, setAba] = useState<Aba>('inicio');
   const [relogio, setRelogio] = useState(horaAgora());
-  const [, setVersao] = useState(0);
-
+  
   useEffect(() => {
-    Enderecos.carregar().then(() => setPronto(true));
-    const sair = Enderecos.aoMudar(() => setVersao((v) => v + 1));
+    setPronto(true);
+    const sair = () => undefined;
     const t = setInterval(() => setRelogio(horaAgora()), 15000);
     return () => {
       sair();
@@ -49,7 +48,7 @@ export const App = () => {
       case 'perfil':
         return <Aviso titulo="Perfis" texto="Quem está assistindo?" />;
       default:
-        return <Inicio abrirAjustes={() => setAba('ajustes')} />;
+        return <Inicio />;
     }
   };
 
@@ -58,6 +57,7 @@ export const App = () => {
       <StatusBar hidden />
       <BarraDoTopo aba={aba} aoEscolher={setAba} relogio={relogio} />
       {pronto ? <View style={estilos.conteudo}>{tela()}</View> : null}
+      <PainelRaiz />
     </ImageBackground>
   );
 };
