@@ -1,7 +1,13 @@
 import {Dimensions} from 'react-native';
 
-/** Escala das medidas: elas estão em 1920x1080 e a tela lógica do aparelho pode ser menor. */
-const escala = Dimensions.get('window').width / 1920;
+/**
+ * Escala das medidas. Os valores em `dp(n)` são os mesmos dp dos layouts do
+ * TV Box, que desenha numa tela lógica de 960x540; `s(n)` aceita medidas em
+ * 1920x1080 (as primeiras telas do Vega).
+ */
+const largura = Dimensions.get('window').width;
+export const dp = (n: number) => Math.round((n * largura) / 960);
+const escala = largura / 1920;
 export const s = (n: number) => Math.round(n * escala);
 
 /**

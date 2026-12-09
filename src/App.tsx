@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {StatusBar, StyleSheet, View} from 'react-native';
+import {ImageBackground, StatusBar, StyleSheet, View} from 'react-native';
 import {BarraDoTopo, Aba} from './componentes/BarraDoTopo';
 import {Inicio} from './telas/Inicio';
 import {Ajustes} from './telas/Ajustes';
@@ -40,17 +40,25 @@ export const App = () => {
         return <Aviso titulo="Favoritos" texto="Os canais, filmes e séries que você marcar aparecem aqui." />;
       case 'buscar':
         return <Aviso titulo="Buscar" texto="Busque canais, filmes e séries." />;
+      case 'eventos':
+        return <Aviso titulo="Eventos" texto="Os jogos nos canais da sua lista, com o placar ao vivo." />;
+      case 'radios':
+        return <Aviso titulo="Rádios" texto="As rádios da sua lista." />;
+      case 'apoie':
+        return <Aviso titulo="Apoie o Saimo" texto="O Saimo é gratuito e mantido por quem usa." />;
+      case 'perfil':
+        return <Aviso titulo="Perfis" texto="Quem está assistindo?" />;
       default:
         return <Inicio abrirAjustes={() => setAba('ajustes')} />;
     }
   };
 
   return (
-    <View style={estilos.app}>
+    <ImageBackground source={require('./assets/fundo_app.jpg')} resizeMode="cover" style={estilos.app}>
       <StatusBar hidden />
       <BarraDoTopo aba={aba} aoEscolher={setAba} relogio={relogio} />
       {pronto ? <View style={estilos.conteudo}>{tela()}</View> : null}
-    </View>
+    </ImageBackground>
   );
 };
 
