@@ -148,7 +148,11 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
         // ≡ do controle: favorita (ou tira) o canal no ar, como o vermelho no TV Box.
         if (canais?.[indice]) {
           const nome = canais[indice].nome;
-          Favoritos.alternarCanal(nome).then((fav) => setAviso(fav ? `${nome} nos favoritos` : `${nome} saiu dos favoritos`));
+          Favoritos.alternarCanal(nome).then((fav) => {
+            const texto = fav ? `${nome} nos favoritos` : `${nome} saiu dos favoritos`;
+            setAviso(texto);
+            setTimeout(() => setAviso((a) => (a === texto ? null : a)), 3000);
+          });
         }
         break;
     }

@@ -21,7 +21,9 @@ fundo é o `fundo_app.jpg` do TV Box.
 - Controle remoto: `vda shell "inputd-cli button_press KEY_DOWN"` (KEY_UP/LEFT/RIGHT/ENTER/BACK).
 - Print: console do emulador na porta 5554 (`screenrecord screenshot <pasta>`, com o token de `~/.emulator_console_auth_token`); as ferramentas de print do próprio Vega travam no aparelho virtual.
 - Lista de teste com filmes e série: um .m3u servido no Mac e aberto no aparelho virtual por `http://10.0.2.2:<porta>/`.
-- Pacote da loja: `npm run build:app` → `build/armv7-release/saimovega_armv7.vpkg`.
+- Pacote da loja: `npm run build:release` → `build/armv7-release/saimovega_armv7.vpkg` e `build/aarch64-release/saimovega_aarch64.vpkg`
+  (cópias com a versão em `dist/`). Versão em `manifest.toml` ([package] version) e `src/versao.ts`; a cada envio à
+  Appstore, aumentar `build-number`. O ícone e as imagens da loja vão no Developer Console (fora do pacote).
 
 ## Módulos nativos
 Declarados em `manifest.toml` ([needs]): async storage (`IAsyncStorage__AsyncStorage_1`), svg (`ISVG_0`),
