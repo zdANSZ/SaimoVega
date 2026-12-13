@@ -10,6 +10,7 @@ import {Enderecos, normalizar} from './enderecos';
 import {MinhasListas} from './minhasListas';
 import {Progresso} from './progresso';
 import {Addons} from './addons';
+import {Favoritos} from './favoritos';
 import {applyDadosSyncMerge, buildDadosSyncExport} from '../compartilhado/addonProtocol';
 
 export const CONTA_API = 'https://conta.saimo-tv.com.br';
@@ -160,11 +161,13 @@ async function montarPacote(): Promise<Obj> {
     minhas: (await MinhasListas.listas()).filter((l) => !!l.link).map((l) => ({nome: l.nome, link: l.link})),
   };
   const extras = buildDadosSyncExport(await Addons.todos(), []);
+  const favTitulos = (await Favoritos.titulos()).map((f) => ({tipo: f.serie ? 's' : 'f', titulo: f.titulo, ano: f.ano || '', em: f.em}));
+  const favCanais = await Favoritos.canais();
   return {
     t: 'dados',
     progresso,
-    favTitulos: [],
-    favCanais: [],
+    favTitulos,
+    favCanais,
     listas,
     ...(Array.isArray(extras.addons) ? {addons: extras.addons} : {}),
     ...(Array.isArray(extras.addonsRemovidos) ? {addonsRemovidos: extras.addonsRemovidos} : {}),
@@ -174,6 +177,12 @@ async function montarPacote(): Promise<Obj> {
 async function aplicarPacote(p: Obj): Promise<void> {
   if (!p || typeof p !== 'object') return;
   const principal = Array.isArray(p.perfis) ? (p.perfis as Obj[]).find((x) => x && x.id === 'principal') ?? p : p;
+  await Favoritos.juntar(
+    Array.isArray(principal.favCanais) ? principal.favCanais.filter((n: unknown) => typeof n === 'string') : [],
+    (Array.isArray(principal.favTitulos) ? principal.favTitulos : [])
+      .filter((f: Obj) => f && typeof f.titulo === 'string')
+      .map((f: Obj) => ({titulo: f.titulo, serie: f.tipo === 's', ano: typeof f.ano === 'string' ? f.ano : undefined, em: Number(f.em) || 0})),
+  );
   const chegou: Obj[] = Array.isArray(principal.progresso) ? principal.progresso : [];
   for (const x of chegou) {
     const titulo = typeof x?.titulo === 'string' ? x.titulo : '';
@@ -293,6 +302,7 @@ export async function iniciarConta(): Promise<void> {
   MinhasListas.aoMudar(agendar);
   Enderecos.aoMudar(agendar);
   Addons.aoMudar(agendar);
+  Favoritos.aoMudar(agendar);
   setInterval(() => void sincronizar(), PERIODICO);
   if (estado.token) setTimeout(() => void sincronizar(), 3000);
 }

@@ -76,6 +76,10 @@ leitura de listas do site e das TVs. Mudou lá, copiar de novo (fora do lint).
   nem série, ex. Fenix TV) entra no Ao vivo (`src/compartilhado/addonCanais.ts`, vídeo pedido ao sintonizar);
   catálogos de filmes e séries viram fileiras no On Demand (`src/core/vodAddons.ts`: episódios pelo /meta, fontes
   pelo /stream de todos os addons, só link direto). Addons vão e vêm na Conta Saimo (mesma junção do site).
+- Favoritos (13/12): `src/core/favoritos.ts` (canais pelo nome, filmes/séries com os dados da ficha) e a aba
+  Favoritos (`src/telas/FavoritosTela.tsx`: canal abre no Ao vivo, título abre a ficha). Favoritar: botão na ficha;
+  no Ao vivo, a tecla ≡ do controle (no pacote de desenvolvimento ela abre o menu do React Native). Vão e vêm na
+  Conta Saimo (favCanais/favTitulos). Ao vivo ganhou o vigia: fonte que não toca em 20 s passa para a próxima.
 - No emulador o som do vídeo falha às vezes (`novaaudiosink ... InvalidArgumentError`): é do emulador;
   a reabertura cobre.
 - Reinstalar o pacote de desenvolvimento apaga os dados do app (listas somem).

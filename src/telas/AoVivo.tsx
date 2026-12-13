@@ -6,6 +6,7 @@ import {Degrade} from '../componentes/Degrade';
 import {Canal, MinhasListas} from '../core/minhasListas';
 import {canaisDoSaimo} from '../core/canaisSaimo';
 import {Addons} from '../core/addons';
+import {Favoritos} from '../core/favoritos';
 import {canaisDosAddons, ehCanalDeAddon, resolverCanalDeAddon} from '../compartilhado/addonCanais';
 import {cores, dp} from '../tema';
 
@@ -62,7 +63,9 @@ const LinhaCanal = ({
   );
 };
 
-export const AoVivo = ({aoSair}: {aoSair: () => void}) => {
+export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial?: string}) => {
+  /** Canal pedido pelos Favoritos: só na abertura. */
+  const inicial = useRef(canalInicial);
   const [canais, setCanais] = useState<Canal[] | null>(null);
   const [indice, setIndice] = useState(0);
   const [fonte, setFonte] = useState(0);
@@ -93,7 +96,13 @@ export const AoVivo = ({aoSair}: {aoSair: () => void}) => {
         usados.add(nome);
         return nome === c.nome ? c : {...c, nome};
       });
-      setCanais([...saimo, ...extras]);
+      const todos = [...saimo, ...extras];
+      setCanais(todos);
+      if (inicial.current) {
+        const alvo = inicial.current;
+        const i = todos.findIndex((c) => c.nome === alvo);
+        if (i >= 0) setIndice(i);
+      }
     });
   }, []);
 
@@ -134,6 +143,13 @@ export const AoVivo = ({aoSair}: {aoSair: () => void}) => {
         break;
       case 'info':
         mostrarBanner();
+        break;
+      case 'menu':
+        // ≡ do controle: favorita (ou tira) o canal no ar, como o vermelho no TV Box.
+        if (canais?.[indice]) {
+          const nome = canais[indice].nome;
+          Favoritos.alternarCanal(nome).then((fav) => setAviso(fav ? `${nome} nos favoritos` : `${nome} saiu dos favoritos`));
+        }
         break;
     }
   });
@@ -185,6 +201,15 @@ export const AoVivo = ({aoSair}: {aoSair: () => void}) => {
       setAviso('Este canal não abriu em nenhum servidor agora. Tente outro canal.');
     }
   }, [canal, fonte, mostrarBanner]);
+
+  // Vigia (como no TV Box): fonte que não começa a tocar em 20 s nem dá erro passa para a próxima.
+  useEffect(() => {
+    if (!url) return;
+    const t = setTimeout(() => {
+      if (!tocou.current) falhou();
+    }, 20000);
+    return () => clearTimeout(t);
+  }, [url, recarga, falhou]);
 
   if (canais === null) return <View style={estilos.tela} />;
   if (!canais.length) {

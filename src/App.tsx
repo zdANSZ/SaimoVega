@@ -8,6 +8,7 @@ import {Aviso} from './telas/Aviso';
 import {OnDemand} from './telas/OnDemand';
 import {Ficha, PedidoDeVideo} from './telas/Ficha';
 import {PlayerVod} from './telas/PlayerVod';
+import {FavoritosTela} from './telas/FavoritosTela';
 import type {Titulo} from './core/listaVod';
 import {PainelRaiz} from './componentes/Painel';
 import {cores} from './tema';
@@ -25,6 +26,7 @@ export const App = () => {
   /** On Demand: a ficha aberta e o vídeo tocando (telas cheias, sem o menu do topo). */
   const [ficha, setFicha] = useState<Titulo | null>(null);
   const [video, setVideo] = useState<PedidoDeVideo | null>(null);
+  const [canalInicial, setCanalInicial] = useState<string | undefined>(undefined);
   
   useEffect(() => {
     void iniciarConta();
@@ -46,7 +48,15 @@ export const App = () => {
       case 'ondemand':
         return <OnDemand aoEscolher={(e) => setFicha(e.titulo)} />;
       case 'favoritos':
-        return <Aviso titulo="Favoritos" texto="Os canais, filmes e séries que você marcar aparecem aqui." />;
+        return (
+          <FavoritosTela
+            aoAbrirCanal={(nome) => {
+              setCanalInicial(nome);
+              setAba('aovivo');
+            }}
+            aoEscolher={setFicha}
+          />
+        );
       case 'buscar':
         return <Aviso titulo="Buscar" texto="Busque canais, filmes e séries." />;
       case 'eventos':
@@ -86,7 +96,13 @@ export const App = () => {
     return (
       <View style={estilos.app}>
         <StatusBar hidden />
-        <AoVivo aoSair={() => setAba('inicio')} />
+        <AoVivo
+          canalInicial={canalInicial}
+          aoSair={() => {
+            setCanalInicial(undefined);
+            setAba('inicio');
+          }}
+        />
         <PainelRaiz />
       </View>
     );

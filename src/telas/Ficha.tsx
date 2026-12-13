@@ -4,6 +4,7 @@ import {Degrade} from '../componentes/Degrade';
 import {Icone, NomeIcone} from '../componentes/Icone';
 import {Episodio, ListaVod, Temporada, Titulo} from '../core/listaVod';
 import {fontesDoFilme} from '../core/acervoSaimo';
+import {Favoritos} from '../core/favoritos';
 import {fontesDoEpisodioDeAddon, fontesDoFilmeDeAddon} from '../core/vodAddons';
 import {Marca, Progresso, tempo, visto} from '../core/progresso';
 import {cores, dp} from '../tema';
@@ -104,6 +105,10 @@ export const Ficha = ({titulo, aoVoltar, aoTocar}: {titulo: Titulo; aoVoltar: ()
   const [marcaFilme, setMarcaFilme] = useState<Marca | null>(null);
   const [marcasSerie, setMarcasSerie] = useState<Marca[]>([]);
   const [versao, setVersao] = useState(0);
+  const [favorito, setFavorito] = useState(false);
+  useEffect(() => {
+    Favoritos.ehTitulo(titulo).then(setFavorito);
+  }, [titulo]);
   const rolagem = useRef<ScrollView>(null);
 
   useEffect(() => {
@@ -247,6 +252,11 @@ export const Ficha = ({titulo, aoVoltar, aoTocar}: {titulo: Titulo; aoVoltar: ()
               ) : (
                 <Text style={estilos.aviso}>{titulo.serie ? 'Essa série não tem episódios na lista' : 'Esse filme não tem fonte'}</Text>
               )}
+              <BotaoFicha
+                rotulo={favorito ? 'Tirar dos favoritos' : 'Favoritar'}
+                icone={favorito ? 'star' : 'star_outline'}
+                aoEscolher={() => Favoritos.alternarTitulo(titulo).then(setFavorito)}
+              />
               {!titulo.serie && marcaFilme && !visto(marcaFilme) && marcaFilme.pos > 30 ? (
                 <BotaoFicha rotulo="Do começo" icone="replay" aoEscolher={() => aoTocar({titulo, fontes: titulo.fontes, inicio: 0})} />
               ) : null}
