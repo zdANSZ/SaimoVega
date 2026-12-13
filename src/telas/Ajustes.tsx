@@ -6,6 +6,9 @@ import {detalheDaLista, MinhaLista, MinhasListas} from '../core/minhasListas';
 import {AdicionarLista} from './AdicionarLista';
 import {EnderecosSaimo} from './EnderecosSaimo';
 import {ContaTela} from './ContaTela';
+import {AdicionarAddon} from './AdicionarAddon';
+import {Addons} from '../core/addons';
+import type {AddonRecord} from '../compartilhado/addonProtocol';
 import {aoMudarConta, estadoConta} from '../core/conta';
 import {Enderecos} from '../core/enderecos';
 import {cores, dp} from '../tema';
@@ -20,6 +23,34 @@ export const Ajustes = () => {
   const [formulario, setFormulario] = useState<{editar?: MinhaLista} | null>(null);
   const [enderecos, setEnderecos] = useState(false);
   const [contaAberta, setContaAberta] = useState(false);
+  const [addons, setAddons] = useState<AddonRecord[]>([]);
+  const [novoAddon, setNovoAddon] = useState(false);
+  useEffect(() => {
+    const ler = () => Addons.todos().then((l) => setAddons([...l]));
+    ler();
+    return Addons.aoMudar(ler);
+  }, []);
+  const abrirAddon = (a: AddonRecord) => {
+    setUltima(a.id);
+    Painel.mostrar(
+      a.manifest.name,
+      [
+        {texto: a.enabled ? 'Desligar' : 'Ligar', icone: 'check', acao: () => Addons.alternar(a.id)},
+        {
+          texto: 'Remover',
+          icone: 'delete',
+          fecha: false,
+          acao: () =>
+            Painel.mostrar(`Remover "${a.manifest.name}"?`, [
+              {texto: 'Sim, remover', icone: 'delete', acao: () => Addons.remover(a.id)},
+              {texto: 'Não', icone: 'close', fecha: false, acao: () => abrirAddon(a)},
+            ]),
+        },
+      ],
+      a.manifestUrl.replace(/^https?:\/\//, '').slice(0, 60),
+      devolverFoco,
+    );
+  };
   const [conta, setConta] = useState(estadoConta());
   useEffect(() => aoMudarConta(setConta), []);
   const [resumoSaimo, setResumoSaimo] = useState('');
@@ -123,8 +154,38 @@ export const Ajustes = () => {
               setFormulario({});
             }}
           />
+          <Text style={estilos.secao}>ADDONS</Text>
+          {addons.map((a) => (
+            <LinhaPainel
+              key={`${a.id}-${volta}`}
+              primeiro={volta > 0 && ultima === a.id}
+              item={{
+                texto: a.manifest.name,
+                detalhe: (a.enabled ? '' : 'Desligado · ') + (a.manifest.description || a.manifest.types.join(', ')).slice(0, 80),
+                acao: () => abrirAddon(a),
+              }}
+              aoEscolher={() => abrirAddon(a)}
+            />
+          ))}
+          <LinhaPainel
+            key={`addon-novo-${volta}`}
+            primeiro={volta > 0 && ultima === 'addon-novo'}
+            item={{texto: 'Adicionar addon Stremio', detalhe: 'Link do manifest.json', acao: () => setNovoAddon(true)}}
+            aoEscolher={() => {
+              setUltima('addon-novo');
+              setNovoAddon(true);
+            }}
+          />
         </ScrollView>
       </TVFocusGuideView>
+      {novoAddon ? (
+        <AdicionarAddon
+          aoFechar={() => {
+            setNovoAddon(false);
+            devolverFoco();
+          }}
+        />
+      ) : null}
       {contaAberta ? (
         <ContaTela
           aoFechar={() => {

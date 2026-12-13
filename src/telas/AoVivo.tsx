@@ -5,6 +5,8 @@ import {Player} from '../componentes/Player';
 import {Degrade} from '../componentes/Degrade';
 import {Canal, MinhasListas} from '../core/minhasListas';
 import {canaisDoSaimo} from '../core/canaisSaimo';
+import {Addons} from '../core/addons';
+import {canaisDosAddons, ehCanalDeAddon, resolverCanalDeAddon} from '../compartilhado/addonCanais';
 import {cores, dp} from '../tema';
 
 /**
@@ -76,9 +78,17 @@ export const AoVivo = ({aoSair}: {aoSair: () => void}) => {
 
   useEffect(() => {
     // Os do endereço do Saimo primeiro, depois as listas da pessoa; nome repetido ganha o da lista.
-    Promise.all([canaisDoSaimo().catch(() => [] as Canal[]), MinhasListas.canais()]).then(([saimo, minhas]) => {
+    // Saimo, depois as listas da pessoa, depois os canais dos addons de TV; nome repetido ganha o da seção.
+    Promise.all([
+      canaisDoSaimo().catch(() => [] as Canal[]),
+      MinhasListas.canais(),
+      Addons.ativos()
+        .then((a) => canaisDosAddons(a))
+        .then((l) => l.map((c): Canal => ({id: c.id, nome: c.nome, logo: c.logo, grupo: c.grupo, fontes: [{url: c.url}]})))
+        .catch(() => [] as Canal[]),
+    ]).then(([saimo, minhas, doAddon]) => {
       const usados = new Set(saimo.map((c) => c.nome));
-      const extras = minhas.map((c) => {
+      const extras = [...minhas, ...doAddon].map((c) => {
         const nome = usados.has(c.nome) ? `${c.nome} (${c.grupo})` : c.nome;
         usados.add(nome);
         return nome === c.nome ? c : {...c, nome};
@@ -138,7 +148,26 @@ export const AoVivo = ({aoSair}: {aoSair: () => void}) => {
   }, [lista, aoSair]);
 
   const canal = canais?.[indice];
-  const url = canal?.fontes[fonte]?.url ?? null;
+  const bruto = canal?.fontes[fonte]?.url ?? null;
+  // Canal de addon: o vídeo é pedido ao addon agora (o link vence rápido).
+  const [doAddon, setDoAddon] = useState<{para: string; url: string | null} | null>(null);
+  useEffect(() => {
+    if (!bruto || !ehCanalDeAddon(bruto)) return;
+    let vivo = true;
+    Addons.ativos()
+      .then((a) => resolverCanalDeAddon(bruto, a))
+      .then((f) => vivo && setDoAddon({para: bruto, url: f[0]?.url ?? null}))
+      .catch(() => vivo && setDoAddon({para: bruto, url: null}));
+    return () => {
+      vivo = false;
+    };
+  }, [bruto]);
+  const url = bruto && ehCanalDeAddon(bruto) ? (doAddon?.para === bruto ? doAddon.url : null) : bruto;
+  useEffect(() => {
+    if (bruto && ehCanalDeAddon(bruto) && doAddon?.para === bruto && !doAddon.url) {
+      setAviso('O addon não tem vídeo para este canal agora.');
+    }
+  }, [bruto, doAddon]);
 
   const falhou = useCallback(() => {
     if (!canal) return;

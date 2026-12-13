@@ -9,6 +9,8 @@ import {armazem} from './armazem';
 import {Enderecos, normalizar} from './enderecos';
 import {MinhasListas} from './minhasListas';
 import {Progresso} from './progresso';
+import {Addons} from './addons';
+import {applyDadosSyncMerge, buildDadosSyncExport} from '../compartilhado/addonProtocol';
 
 export const CONTA_API = 'https://conta.saimo-tv.com.br';
 const CHAVE = 'saimo-conta-v1';
@@ -157,7 +159,16 @@ async function montarPacote(): Promise<Obj> {
     em: await linksEm(),
     minhas: (await MinhasListas.listas()).filter((l) => !!l.link).map((l) => ({nome: l.nome, link: l.link})),
   };
-  return {t: 'dados', progresso, favTitulos: [], favCanais: [], listas};
+  const extras = buildDadosSyncExport(await Addons.todos(), []);
+  return {
+    t: 'dados',
+    progresso,
+    favTitulos: [],
+    favCanais: [],
+    listas,
+    ...(Array.isArray(extras.addons) ? {addons: extras.addons} : {}),
+    ...(Array.isArray(extras.addonsRemovidos) ? {addonsRemovidos: extras.addonsRemovidos} : {}),
+  };
 }
 
 async function aplicarPacote(p: Obj): Promise<void> {
@@ -180,6 +191,22 @@ async function aplicarPacote(p: Obj): Promise<void> {
       dur,
       em: Number(x.em) || 0,
     });
+  }
+  // Addons que vieram de outro aparelho (mesma junção do site); sem manifesto, é buscado no endereço.
+  if (Array.isArray(p.addons) || Array.isArray(p.addonsRemovidos)) {
+    try {
+      const r = applyDadosSyncMerge(await Addons.todos(), [], p);
+      if (r.addonsUpdated) await Addons.salvar(r.addons);
+      for (const x of r.pendentes) {
+        try {
+          await Addons.instalar(x.url);
+        } catch {
+          // fora do ar: fica para a próxima
+        }
+      }
+    } catch {
+      // mantém os daqui
+    }
   }
   const l = p.listas;
   if (l && typeof l === 'object') {
@@ -265,6 +292,7 @@ export async function iniciarConta(): Promise<void> {
   Progresso.aoMudar(agendar);
   MinhasListas.aoMudar(agendar);
   Enderecos.aoMudar(agendar);
+  Addons.aoMudar(agendar);
   setInterval(() => void sincronizar(), PERIODICO);
   if (estado.token) setTimeout(() => void sincronizar(), 3000);
 }

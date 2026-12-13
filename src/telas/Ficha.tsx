@@ -4,6 +4,7 @@ import {Degrade} from '../componentes/Degrade';
 import {Icone, NomeIcone} from '../componentes/Icone';
 import {Episodio, ListaVod, Temporada, Titulo} from '../core/listaVod';
 import {fontesDoFilme} from '../core/acervoSaimo';
+import {fontesDoEpisodioDeAddon, fontesDoFilmeDeAddon} from '../core/vodAddons';
 import {Marca, Progresso, tempo, visto} from '../core/progresso';
 import {cores, dp} from '../tema';
 
@@ -129,6 +130,9 @@ export const Ficha = ({titulo, aoVoltar, aoTocar}: {titulo: Titulo; aoVoltar: ()
     if (!titulo.serie && titulo.saimo && !titulo.fontes.length) {
       fontesDoFilme(titulo).then(() => vivo && setVersao((v) => v + 1));
     }
+    if (!titulo.serie && titulo.addon && !titulo.fontes.length) {
+      fontesDoFilmeDeAddon(titulo).then(() => vivo && setVersao((v) => v + 1));
+    }
     if (titulo.serie) {
       ListaVod.episodios(titulo).then((t) => {
         if (!vivo) return;
@@ -171,7 +175,9 @@ export const Ficha = ({titulo, aoVoltar, aoTocar}: {titulo: Titulo; aoVoltar: ()
     return {t: temporadas[0], ep: temporadas[0].episodios[0]};
   };
 
-  const tocarEpisodio = (t: Temporada, ep: Episodio, marca?: Marca) =>
+  const tocarEpisodio = async (t: Temporada, ep: Episodio, marca?: Marca) => {
+    // Episódio de addon: as fontes são pedidas agora.
+    if (!ep.fontes.length && ep.idAddon) ep.fontes = await fontesDoEpisodioDeAddon(ep.idAddon);
     aoTocar({
       titulo,
       fontes: ep.fontes,
@@ -180,6 +186,7 @@ export const Ficha = ({titulo, aoVoltar, aoTocar}: {titulo: Titulo; aoVoltar: ()
       episodio: ep.numero,
       nomeEpisodio: ep.titulo,
     });
+  };
 
   const assistir = () => {
     if (!titulo.serie) {
@@ -235,7 +242,7 @@ export const Ficha = ({titulo, aoVoltar, aoTocar}: {titulo: Titulo; aoVoltar: ()
             <View style={estilos.botoes}>
               {podeAssistir ? (
                 <BotaoFicha rotulo={rotulo} icone="play" principal focoInicial aoEscolher={assistir} />
-              ) : (titulo.serie && temporadas === null) || (titulo.saimo && !titulo.serie && versao === 0) ? (
+              ) : (titulo.serie && temporadas === null) || ((titulo.saimo || titulo.addon) && !titulo.serie && versao === 0) ? (
                 <ActivityIndicator color={cores.acento} />
               ) : (
                 <Text style={estilos.aviso}>{titulo.serie ? 'Essa série não tem episódios na lista' : 'Esse filme não tem fonte'}</Text>

@@ -6,6 +6,7 @@ import {Degrade} from '../componentes/Degrade';
 import {Icone} from '../componentes/Icone';
 import {Episodio, Temporada} from '../core/listaVod';
 import {Progresso, tempo} from '../core/progresso';
+import {fontesDoEpisodioDeAddon} from '../core/vodAddons';
 import {cores, dp} from '../tema';
 import type {PedidoDeVideo} from './Ficha';
 
@@ -219,13 +220,14 @@ export const PlayerVod = ({pedido: inicial, aoSair}: {pedido: PedidoDeVideo; aoS
     setErro(true);
   }, [fonte, pedido.fontes.length]);
 
-  const fim = useCallback(() => {
+  const fim = useCallback(async () => {
     salvar(true);
     const p = proximo(t.temporadas, pedido.temporada, pedido.episodio);
     if (!p) {
       aoSair();
       return;
     }
+    if (!p.ep.fontes.length && p.ep.idAddon) p.ep.fontes = await fontesDoEpisodioDeAddon(p.ep.idAddon);
     ultimo.current = {pos: 0, dur: 0};
     esperandoPulo.current = null;
     setFonte(0);

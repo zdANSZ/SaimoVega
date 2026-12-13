@@ -18,6 +18,7 @@ import {deLink, urlApi, urlEpisodio, urlFilme, verificarEntrada, type ContaXtrea
 import {Arquivos} from './arquivos';
 import {buscarTexto} from './rede';
 import {episodiosDoSaimo} from './acervoSaimo';
+import {episodiosDoAddon} from './vodAddons';
 
 interface FilmeGuardado {t: string; c: string; g: string; u: string[]; a: string; n: number; d: number; x: boolean; s2?: string}
 interface EpGuardado {s: number; e: number; t: string; u: string}
@@ -31,6 +32,8 @@ export interface Episodio {
   imagem?: string;
   sinopse?: string;
   duracao?: string;
+  /** Episódio de addon: id do vídeo (tt…:1:2), as fontes são pedidas ao tocar. */
+  idAddon?: string;
 }
 
 export interface Temporada {
@@ -56,6 +59,8 @@ export interface Titulo {
   /** Título do acervo do Saimo (core/acervoSaimo.ts): fontes e episódios pedidos ao abrir. */
   saimo?: boolean;
   generos?: string[];
+  /** Título de catálogo de addon: episódios pelo /meta e fontes pelo /stream de todos os addons. */
+  addon?: {id: string; tipo: string; metaId: string};
 }
 
 const DOZE_HORAS = 12 * 3600 * 1000;
@@ -417,6 +422,10 @@ export class ListaVod {
     if (item.temporadas) return item.temporadas;
     if (item.saimo) {
       item.temporadas = await episodiosDoSaimo(item);
+      return item.temporadas;
+    }
+    if (item.addon) {
+      item.temporadas = await episodiosDoAddon(item);
       return item.temporadas;
     }
     const ref = item.lista;

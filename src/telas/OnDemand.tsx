@@ -5,6 +5,8 @@ import {Degrade} from '../componentes/Degrade';
 import {ListaVod, Titulo} from '../core/listaVod';
 import {MinhasListas} from '../core/minhasListas';
 import {titulosDoSaimo} from '../core/acervoSaimo';
+import {fileirasDeAddons} from '../core/vodAddons';
+import {Addons} from '../core/addons';
 import {Enderecos} from '../core/enderecos';
 import {Marca, Progresso} from '../core/progresso';
 import {cores, dp} from '../tema';
@@ -150,6 +152,7 @@ async function montar(): Promise<Fileira[]> {
     if (itens.length) saida.push({nome: 'Continuar assistindo', itens});
   }
   saida.push(...fileirasDoSaimo(doSaimo));
+  for (const f of await fileirasDeAddons()) saida.push({nome: f.nome, itens: f.itens.slice(0, POR_FILEIRA).map((titulo) => ({titulo}))});
   for (const c of cats) saida.push({nome: c.titulo, itens: c.itens.slice(0, POR_FILEIRA).map((titulo) => ({titulo}))});
   return saida;
 }
@@ -162,7 +165,7 @@ export const OnDemand = ({aoEscolher}: {aoEscolher: (e: Escolha) => void}) => {
   const recarregar = useCallback(async () => {
     const l = await MinhasListas.listas();
     await Enderecos.carregar();
-    setTemLista(l.some((x) => x.ativa) || !!Enderecos.filmes);
+    setTemLista(l.some((x) => x.ativa) || !!Enderecos.filmes || (await Addons.ativos()).length > 0);
     setFileiras(await montar());
   }, []);
 
@@ -178,12 +181,14 @@ export const OnDemand = ({aoEscolher}: {aoEscolher: (e: Escolha) => void}) => {
     })();
     const a = ListaVod.aoMudar(() => vivo && recarregar());
     const c = Enderecos.aoMudar(() => vivo && recarregar());
+    const d = Addons.aoMudar(() => vivo && recarregar());
     const b = Progresso.aoMudar(() => vivo && recarregar());
     return () => {
       vivo = false;
       a();
       b();
       c();
+      d();
     };
   }, [recarregar]);
 
