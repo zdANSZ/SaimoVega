@@ -65,3 +65,8 @@ id = "br.com.saimo.vega.main"
 runtime-module = "/com.amazon.kepler.runtime.react_native_kepler_4@IReactNativeKepler_0"
 launch-type = "singleton"
 categories = ["com.amazon.category.main"]
+
+# Listas de IPTV usam http:// em quase tudo (filmes .mp4 e .ts). Sem isto o
+# player do Vega recusa a URL ("Invalid or insecure URI scheme").
+[network-traffic-policy.cleartext]
+allowed-domains = ["*"]

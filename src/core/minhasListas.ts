@@ -9,6 +9,7 @@ import {canaisXtream, deLink, ErroXtream} from '../compartilhado/xtream';
 import {armazem} from './armazem';
 import {Arquivos} from './arquivos';
 import {buscarTexto} from './rede';
+import {ListaVod, tipoVod} from './listaVod';
 
 export interface MinhaLista {
   id: string;
@@ -17,6 +18,8 @@ export interface MinhaLista {
   atualizadaEm: number;
   ativa: boolean;
   total: number;
+  filmes?: number;
+  series?: number;
 }
 
 export interface Fonte {
@@ -38,29 +41,43 @@ const CHAVE = 'saimo_minhas_listas';
 const DOZE_HORAS = 12 * 3600 * 1000;
 const arquivo = (id: string) => `lista-${id}.json`;
 
-/** Filme ou episódio de série (vai para o On Demand, não para o Ao vivo). */
-export const ehVod = (url: string) => /\/(movie|series)\//i.test(url) || /\.(mp4|mkv|avi)(\?|$)/i.test(url);
-
 let cache: MinhaLista[] | null = null;
 const ouvintes = new Set<() => void>();
 const avisar = () => ouvintes.forEach((f) => f());
 
-async function baixar(link: string): Promise<CanalLido[]> {
+interface Baixada {
+  canais: CanalLido[];
+  filmes: number;
+  series: number;
+}
+
+/**
+ * Baixa a lista: os canais ao vivo voltam daqui; filmes e séries vão para o
+ * On Demand (ListaVod), pela API da conta ou separados do .m3u.
+ */
+async function baixar(id: string, link: string): Promise<Baixada> {
   if (!/^https?:\/\//i.test(link)) throw new Error('O link precisa começar com http:// ou https://');
   const conta = deLink(link);
   if (conta) {
+    let lidos: CanalLido[] = [];
     try {
-      return (await canaisXtream(conta, (u) => buscarTexto(u), lerM3u)).filter((c) => !ehVod(c.fontes[0]?.url || ''));
+      lidos = await canaisXtream(conta, (u) => buscarTexto(u), lerM3u);
     } catch (e) {
+      // Conta só com filmes e séries ainda serve.
+      const vod = await ListaVod.baixarConta(id, link);
+      if (vod && (vod.filmes || vod.series)) return {canais: [], ...vod};
       throw e instanceof ErroXtream ? new Error(e.message) : e;
     }
+    const separada = await ListaVod.separarDoM3u(id, lidos);
+    const vod = await ListaVod.baixarConta(id, link);
+    return {canais: separada.canais, filmes: vod?.filmes ?? separada.filmes, series: vod?.series ?? separada.series};
   }
   const texto = await buscarTexto(link);
   const limpo = texto.replace(/^\uFEFF+/, '').trimStart();
   if (!limpo.toUpperCase().startsWith('#EXTM3U') && !/#EXTINF/i.test(limpo)) throw new Error('Isso não parece uma lista .m3u');
-  const canais = lerM3u(texto).filter((c) => !ehVod(c.fontes[0]?.url || ''));
-  if (!canais.length) throw new Error('Essa lista não tem canais');
-  return canais;
+  const r = await ListaVod.separarDoM3u(id, lerM3u(texto));
+  if (!r.canais.length && !r.filmes && !r.series) throw new Error('Essa lista não tem canais, filmes nem séries');
+  return r;
 }
 
 export const MinhasListas = {
@@ -86,20 +103,39 @@ export const MinhasListas = {
     if (atuais.length >= 10) throw new Error('Já são 10 listas: remova uma antes');
     if (atuais.some((x) => x.link === link.trim())) throw new Error('Essa lista já está adicionada');
     const id = Date.now().toString(36);
-    const canais = await baixar(link.trim());
-    await Arquivos.gravar(arquivo(id), JSON.stringify(canais));
+    let b: Baixada;
+    try {
+      b = await baixar(id, link.trim());
+    } catch (e) {
+      await ListaVod.esquecer(id);
+      throw e;
+    }
+    await Arquivos.gravar(arquivo(id), JSON.stringify(b.canais));
     await this.salvar([
       ...atuais,
-      {id, nome: nome.trim() || `Lista ${atuais.length + 1}`, link: link.trim(), atualizadaEm: Date.now(), ativa: true, total: canais.length},
+      {
+        id,
+        nome: nome.trim() || `Lista ${atuais.length + 1}`,
+        link: link.trim(),
+        atualizadaEm: Date.now(),
+        ativa: true,
+        total: b.canais.length,
+        filmes: b.filmes,
+        series: b.series,
+      },
     ]);
   },
 
   async atualizar(id: string) {
     const l = (await this.listas()).find((x) => x.id === id);
     if (!l) return;
-    const canais = await baixar(l.link);
-    await Arquivos.gravar(arquivo(id), JSON.stringify(canais));
-    await this.salvar((await this.listas()).map((x) => (x.id === id ? {...x, atualizadaEm: Date.now(), total: canais.length} : x)));
+    const b = await baixar(id, l.link);
+    await Arquivos.gravar(arquivo(id), JSON.stringify(b.canais));
+    await this.salvar(
+      (await this.listas()).map((x) =>
+        x.id === id ? {...x, atualizadaEm: Date.now(), total: b.canais.length, filmes: b.filmes, series: b.series} : x,
+      ),
+    );
   },
 
   /** Troca o nome e/ou o link. Link novo: baixa antes e só troca se abriu. */
@@ -114,11 +150,13 @@ export const MinhasListas = {
       return;
     }
     if (todas.some((x) => x.id !== id && x.link === novoLink)) throw new Error('Essa lista já está adicionada');
-    const canais = await baixar(novoLink);
-    await Arquivos.gravar(arquivo(id), JSON.stringify(canais));
+    const b = await baixar(id, novoLink);
+    await Arquivos.gravar(arquivo(id), JSON.stringify(b.canais));
     await this.salvar(
       (await this.listas()).map((x) =>
-        x.id === id ? {...x, nome: novoNome, link: novoLink, atualizadaEm: Date.now(), total: canais.length} : x,
+        x.id === id
+          ? {...x, nome: novoNome, link: novoLink, atualizadaEm: Date.now(), total: b.canais.length, filmes: b.filmes, series: b.series}
+          : x,
       ),
     );
   },
@@ -129,6 +167,7 @@ export const MinhasListas = {
 
   async remover(id: string) {
     await Arquivos.apagar(arquivo(id));
+    await ListaVod.esquecer(id);
     await this.salvar((await this.listas()).filter((x) => x.id !== id));
   },
 
@@ -151,7 +190,7 @@ export const MinhasListas = {
         lidos = [];
       }
       for (const c of lidos) {
-        if (ehRestrito(c)) continue;
+        if (ehRestrito(c) || tipoVod(c)) continue;
         saida.push({
           id: `minha-${l.id}-${chaveDoNome(c.nome)}`,
           nome: c.nome,
@@ -177,9 +216,15 @@ export const MinhasListas = {
 
 /** "1.234 canais · atualizada há 3 h" (MinhasListasTela.detalheDe do TV Box). */
 export function detalheDaLista(l: MinhaLista): string {
-  const n = l.total === 1 ? '1 canal' : `${l.total.toLocaleString('pt-BR')} canais`;
+  const partes = [l.total === 1 ? '1 canal' : `${l.total.toLocaleString('pt-BR')} canais`];
+  if (l.filmes) partes.push(l.filmes === 1 ? '1 filme' : `${l.filmes.toLocaleString('pt-BR')} filmes`);
+  if (l.series) partes.push(l.series === 1 ? '1 série' : `${l.series.toLocaleString('pt-BR')} séries`);
+  const n = partes.join(' · ');
   const min = Math.floor((Date.now() - l.atualizadaEm) / 60000);
   const quando =
     min < 1 ? 'atualizada agora' : min < 60 ? `atualizada há ${min} min` : min < 1440 ? `atualizada há ${Math.floor(min / 60)} h` : `atualizada há ${Math.floor(min / 1440)} d`;
   return `${n} · ${quando}` + (l.ativa ? '' : ' · desativada');
 }
+
+// O On Demand pergunta as listas por aqui (sem import circular no sentido contrário).
+ListaVod.listas = () => MinhasListas.listas();

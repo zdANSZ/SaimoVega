@@ -5,6 +5,10 @@ import {Inicio} from './telas/Inicio';
 import {Ajustes} from './telas/Ajustes';
 import {AoVivo} from './telas/AoVivo';
 import {Aviso} from './telas/Aviso';
+import {OnDemand} from './telas/OnDemand';
+import {Ficha, PedidoDeVideo} from './telas/Ficha';
+import {PlayerVod} from './telas/PlayerVod';
+import type {Titulo} from './core/listaVod';
 import {PainelRaiz} from './componentes/Painel';
 import {cores} from './tema';
 
@@ -17,6 +21,9 @@ export const App = () => {
   const [pronto, setPronto] = useState(false);
   const [aba, setAba] = useState<Aba>('inicio');
   const [relogio, setRelogio] = useState(horaAgora());
+  /** On Demand: a ficha aberta e o vídeo tocando (telas cheias, sem o menu do topo). */
+  const [ficha, setFicha] = useState<Titulo | null>(null);
+  const [video, setVideo] = useState<PedidoDeVideo | null>(null);
   
   useEffect(() => {
     setPronto(true);
@@ -35,7 +42,7 @@ export const App = () => {
       case 'aovivo':
         return <Aviso titulo="Ao vivo" texto="Os canais da sua lista aparecem aqui." />;
       case 'ondemand':
-        return <Aviso titulo="On Demand" texto="Filmes, séries, animes e doramas da sua lista aparecem aqui." />;
+        return <OnDemand aoEscolher={(e) => setFicha(e.titulo)} />;
       case 'favoritos':
         return <Aviso titulo="Favoritos" texto="Os canais, filmes e séries que você marcar aparecem aqui." />;
       case 'buscar':
@@ -52,6 +59,25 @@ export const App = () => {
         return <Inicio />;
     }
   };
+
+  if (video) {
+    return (
+      <View style={estilos.app}>
+        <StatusBar hidden />
+        <PlayerVod key={`${video.titulo.id}-${video.temporada}-${video.episodio}`} pedido={video} aoSair={() => setVideo(null)} />
+      </View>
+    );
+  }
+
+  if (ficha) {
+    return (
+      <View style={estilos.app}>
+        <StatusBar hidden />
+        <Ficha titulo={ficha} aoVoltar={() => setFicha(null)} aoTocar={setVideo} />
+        <PainelRaiz />
+      </View>
+    );
+  }
 
   // Ao vivo é tela cheia, sem o menu do topo (como a MainActivity do TV Box); VOLTAR volta ao Início.
   if (aba === 'aovivo') {

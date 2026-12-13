@@ -20,6 +20,7 @@ fundo é o `fundo_app.jpg` do TV Box.
 - Aparelho virtual: `vega virtual-device start`.
 - Controle remoto: `vda shell "inputd-cli button_press KEY_DOWN"` (KEY_UP/LEFT/RIGHT/ENTER/BACK).
 - Print: console do emulador na porta 5554 (`screenrecord screenshot <pasta>`, com o token de `~/.emulator_console_auth_token`); as ferramentas de print do próprio Vega travam no aparelho virtual.
+- Lista de teste com filmes e série: um .m3u servido no Mac e aberto no aparelho virtual por `http://10.0.2.2:<porta>/`.
 - Pacote da loja: `npm run build:app` → `build/armv7-release/saimovega_armv7.vpkg`.
 
 ## Módulos nativos
@@ -49,6 +50,19 @@ leitura de listas do site e das TVs. Mudou lá, copiar de novo (fora do lint).
   a lista ou sai, faixa com logo/número/nome/servidor por 5 s, fonte que falha passa para a próxima, e canal
   que já tocou e caiu é reaberto no mesmo servidor até 3 vezes antes de desistir. Campos de texto: o teclado
   só abre com OK (como no TV Box); navegando, o campo é um botão que mostra o texto.
+- Etapa 3 (On Demand): `src/core/listaVod.ts` (mesma lógica do tv-native: conta Xtream pela API —
+  get_vod_streams/get_series, episódios só ao abrir a série com get_series_info —, lista .m3u comum separando
+  filmes e episódios dos canais; guardado em /data/vod-<id>.json, atualizado a cada 12 h; adulto fica fora),
+  `src/telas/OnDemand.tsx` (activity_pagina.xml: título focado em destaque com a imagem ao fundo, fileiras
+  "Continuar assistindo" e as categorias da lista; capas de item_capa.xml em `src/componentes/Capa.tsx`;
+  volta ao mesmo cartão ao sair da ficha), `src/telas/Ficha.tsx` (activity_ficha.xml: capa, selos,
+  Assistir/Continuar/Do começo, sinopse, temporadas em pílulas e episódios em cartões com o progresso) e
+  `src/telas/PlayerVod.tsx` (barra com tempo; OK pausa; ◀/▶ 10 s no toque e, segurando, 30 s, 60 s e 2 min por
+  passo — as teclas só movem o ponto e o vídeo pula uma vez, 0,6 s depois de soltar; fonte que falha passa para
+  a próxima; fim do episódio abre o seguinte). De onde parou em `src/core/progresso.ts` (chave pelo nome do
+  título, não pelo id).
+- `[network-traffic-policy.cleartext] allowed-domains = ["*"]` no manifest: sem isso o player recusa
+  `http://` ("Invalid or insecure URI scheme"), e quase toda lista de IPTV usa http.
 - No emulador o som do vídeo falha às vezes (`novaaudiosink ... InvalidArgumentError`): é do emulador;
   a reabertura cobre.
 - Reinstalar o pacote de desenvolvimento apaga os dados do app (listas somem).

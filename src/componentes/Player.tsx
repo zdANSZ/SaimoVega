@@ -1,5 +1,5 @@
 /* global globalThis */
-import React, {useEffect, useRef} from 'react';
+import React, {forwardRef, useEffect, useImperativeHandle, useRef} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {KeplerVideoSurfaceView, VideoPlayer} from '@amazon-devices/react-native-w3cmedia';
 import {HlsJsPlayer} from '../hlsjsplayer/HlsJsPlayer';
@@ -43,19 +43,73 @@ interface Props {
   aoErro?: (motivo: string) => void;
   /** Mudar este número reabre a mesma url (canal que caiu depois de tocar). */
   recarga?: number;
+  /** Filme/episódio: começa daqui (s), uma vez por url. */
+  inicio?: number;
+  /** A cada ~0,5 s: posição e duração (s). */
+  aoTempo?: (pos: number, dur: number) => void;
+  aoFim?: () => void;
+  aoPausa?: (pausado: boolean) => void;
+}
+
+/** Comandos do vídeo de filme/série (o Ao vivo não usa). */
+export interface ControleDoPlayer {
+  irPara(seg: number): void;
+  pausar(): void;
+  continuar(): void;
+  pausado(): boolean;
+  posicao(): number;
+  duracao(): number;
+  velocidade(v: number): void;
 }
 
 /**
  * O vídeo em tela cheia. Um VideoPlayer só, reaproveitado a cada troca de
  * canal: troca a fonte sem recriar a superfície (como o ExoPlayer do TV Box).
  */
-export const Player = ({url, aoTocar, aoErro, recarga = 0}: Props) => {
+export const Player = forwardRef<ControleDoPlayer, Props>(({url, aoTocar, aoErro, recarga = 0, inicio, aoTempo, aoFim, aoPausa}, ref) => {
   const video = useRef<VideoPlayer | null>(null);
   const hls = useRef<HlsJsPlayer | null>(null);
   const superficie = useRef<string | null>(null);
   const pronto = useRef<Promise<void> | null>(null);
-  const chamadas = useRef({aoTocar, aoErro});
-  chamadas.current = {aoTocar, aoErro};
+  const chamadas = useRef({aoTocar, aoErro, aoTempo, aoFim, aoPausa});
+  chamadas.current = {aoTocar, aoErro, aoTempo, aoFim, aoPausa};
+  /** Posição a aplicar quando o vídeo começar a tocar (de onde parou). */
+  const inicioPendente = useRef<number>(0);
+  const ultimoTempo = useRef(0);
+  const inicioRef = useRef(inicio);
+  inicioRef.current = inicio;
+
+  useImperativeHandle(ref, () => ({
+    irPara(seg: number) {
+      const v = video.current;
+      if (!v) return;
+      try {
+        v.currentTime = Math.max(0, seg);
+      } catch {
+        // ainda não carregou
+      }
+    },
+    pausar() {
+      video.current?.pause();
+    },
+    continuar() {
+      video.current?.play();
+    },
+    pausado() {
+      return !!video.current?.paused;
+    },
+    posicao() {
+      return video.current?.currentTime || 0;
+    },
+    duracao() {
+      const d = video.current?.duration || 0;
+      return Number.isFinite(d) ? d : 0;
+    },
+    velocidade(x: number) {
+      const v = video.current;
+      if (v) v.playbackRate = x;
+    },
+  }));
 
   useEffect(() => {
     instalarPolyfills();
@@ -65,8 +119,27 @@ export const Player = ({url, aoTocar, aoErro, recarga = 0}: Props) => {
       v.autoplay = true;
       v.addEventListener('playing', () => {
         console.log('[saimo-player] tocando');
+        const alvo = inicioPendente.current;
+        if (alvo > 0) {
+          inicioPendente.current = 0;
+          try {
+            v.currentTime = alvo;
+          } catch {
+            // segue do começo
+          }
+        }
         chamadas.current.aoTocar?.();
+        chamadas.current.aoPausa?.(false);
       });
+      v.addEventListener('pause', () => chamadas.current.aoPausa?.(true));
+      v.addEventListener('timeupdate', () => {
+        const agora = Date.now();
+        if (agora - ultimoTempo.current < 450) return;
+        ultimoTempo.current = agora;
+        const d = Number.isFinite(v.duration) ? v.duration : 0;
+        chamadas.current.aoTempo?.(v.currentTime || 0, d);
+      });
+      v.addEventListener('ended', () => chamadas.current.aoFim?.());
       v.addEventListener('error', () => {
         console.log('[saimo-player] evento de erro');
         chamadas.current.aoErro?.('erro do player');
@@ -102,6 +175,8 @@ export const Player = ({url, aoTocar, aoErro, recarga = 0}: Props) => {
           v.pause();
         }
         if (!url || cancelado) return;
+        const ini = inicioRef.current;
+        inicioPendente.current = ini && ini > 0 ? ini : 0;
         if (ehHls(url)) {
           console.log('[saimo-player] hls', url);
           const p = new HlsJsPlayer(v);
@@ -143,4 +218,4 @@ export const Player = ({url, aoTocar, aoErro, recarga = 0}: Props) => {
       />
     </View>
   );
-};
+});

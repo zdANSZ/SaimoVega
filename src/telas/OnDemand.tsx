@@ -1,0 +1,231 @@
+import React, {memo, useCallback, useEffect, useRef, useState} from 'react';
+import {ActivityIndicator, FlatList, Image, StyleSheet, Text, View} from 'react-native';
+import {Capa, LARGURA_CAPA} from '../componentes/Capa';
+import {Degrade} from '../componentes/Degrade';
+import {ListaVod, Titulo} from '../core/listaVod';
+import {MinhasListas} from '../core/minhasListas';
+import {Marca, Progresso} from '../core/progresso';
+import {cores, dp} from '../tema';
+
+/**
+ * A aba On Demand do TV Box (PaginaActivity, activity_pagina.xml): nome da
+ * página no topo, o título focado em destaque com a imagem dele ao fundo, e
+ * as fileiras embaixo — "Continuar assistindo" e as categorias da lista.
+ */
+
+const POR_FILEIRA = 150;
+const ALTURA_FILEIRA = dp(300);
+
+export interface Escolha {
+  titulo: Titulo;
+  /** Veio do "Continuar assistindo": vai direto ao ponto. */
+  marca?: Marca;
+}
+
+interface Fileira {
+  nome: string;
+  itens: {titulo: Titulo; marca?: Marca}[];
+}
+
+/** Onde o foco estava: volta nele ao sair da ficha ou do player. */
+const lembrado = {linha: 0, coluna: 0};
+
+/** O destaque escuta o foco sem fazer as fileiras desenharem de novo. */
+const focoAtual = {titulo: null as Titulo | null, ouvinte: null as null | ((t: Titulo) => void)};
+function focar(t: Titulo) {
+  focoAtual.titulo = t;
+  focoAtual.ouvinte?.(t);
+}
+
+const Destaque = () => {
+  const [t, setT] = useState<Titulo | null>(focoAtual.titulo);
+  useEffect(() => {
+    let espera: ReturnType<typeof setTimeout> | null = null;
+    focoAtual.ouvinte = (novo) => {
+      if (espera) clearTimeout(espera);
+      // Andando rápido pelas capas, só o último ganha o destaque.
+      espera = setTimeout(() => setT(novo), 120);
+    };
+    // O primeiro foco pode chegar antes de esta escuta existir.
+    if (focoAtual.titulo) setT(focoAtual.titulo);
+    return () => {
+      focoAtual.ouvinte = null;
+      if (espera) clearTimeout(espera);
+    };
+  }, []);
+  const meta = t ? [t.serie ? 'Série' : 'Filme', t.ano, t.grupo, t.nota ? `★ ${t.nota.toFixed(1)}` : ''].filter(Boolean).join('  ·  ') : '';
+  return (
+    <>
+      {t?.capa ? (
+        <View style={estilos.fundoGrupo} pointerEvents="none">
+          <Image source={{uri: t.fundo || t.capa}} style={estilos.fundo} resizeMode="cover" blurRadius={t.fundo ? 0 : 6} />
+          <Degrade angulo={0} cores={['#0b0e14ff', '#0b0e14cc', '#0b0e1433']} />
+          <Degrade angulo={90} cores={['#0b0e14ff', '#0b0e14aa', '#0b0e1400']} />
+        </View>
+      ) : null}
+      <View style={estilos.destaque}>
+        <Text numberOfLines={1} style={estilos.titulo}>
+          {t?.titulo || ''}
+        </Text>
+        <Text numberOfLines={1} style={estilos.meta}>
+          {meta}
+        </Text>
+        <Text numberOfLines={2} style={estilos.sinopse}>
+          {t?.sinopse || ''}
+        </Text>
+      </View>
+    </>
+  );
+};
+
+const LinhaDeCapas = memo(({fileira, linha, aoEscolher}: {fileira: Fileira; linha: number; aoEscolher: (e: Escolha) => void}) => {
+  const inicial = linha === lembrado.linha ? Math.min(lembrado.coluna, fileira.itens.length - 1) : -1;
+  return (
+    <View style={estilos.fileira}>
+      <Text numberOfLines={1} style={estilos.fileiraNome}>
+        {fileira.nome}
+      </Text>
+      <FlatList
+        horizontal
+        data={fileira.itens}
+        keyExtractor={(x, i) => `${x.titulo.id}-${i}`}
+        initialNumToRender={9}
+        maxToRenderPerBatch={8}
+        windowSize={5}
+        initialScrollIndex={inicial > 3 ? inicial - 1 : undefined}
+        getItemLayout={(_, i) => ({length: LARGURA_CAPA, offset: LARGURA_CAPA * i, index: i})}
+        showsHorizontalScrollIndicator={false}
+        renderItem={({item, index}) => (
+          <Capa
+            titulo={item.titulo.titulo}
+            capa={item.titulo.capa}
+            progresso={item.marca && item.marca.dur > 0 ? item.marca.pos / item.marca.dur : undefined}
+            focoInicial={index === inicial}
+            aoFocar={() => {
+              lembrado.linha = linha;
+              lembrado.coluna = index;
+              focar(item.titulo);
+            }}
+            aoEscolher={() => aoEscolher({titulo: item.titulo, marca: item.marca})}
+          />
+        )}
+      />
+    </View>
+  );
+});
+
+async function montar(): Promise<Fileira[]> {
+  const cats = ListaVod.categorias();
+  const saida: Fileira[] = [];
+  const marcas = await Progresso.continuar();
+  if (marcas.length) {
+    const todos = ListaVod.itens();
+    const porNome = new Map<string, Titulo>();
+    for (const t of todos) {
+      const k = `${t.titulo.toLowerCase()}|${t.serie}`;
+      if (!porNome.has(k)) porNome.set(k, t);
+    }
+    const itens = marcas
+      .map((m) => ({titulo: porNome.get(`${m.titulo.toLowerCase()}|${m.serie}`)!, marca: m}))
+      .filter((x) => x.titulo)
+      .slice(0, 30);
+    if (itens.length) saida.push({nome: 'Continuar assistindo', itens});
+  }
+  for (const c of cats) saida.push({nome: c.titulo, itens: c.itens.slice(0, POR_FILEIRA).map((titulo) => ({titulo}))});
+  return saida;
+}
+
+export const OnDemand = ({aoEscolher}: {aoEscolher: (e: Escolha) => void}) => {
+  const [fileiras, setFileiras] = useState<Fileira[] | null>(null);
+  const [temLista, setTemLista] = useState(true);
+  const lista = useRef<FlatList<Fileira>>(null);
+
+  const recarregar = useCallback(async () => {
+    const l = await MinhasListas.listas();
+    setTemLista(l.some((x) => x.ativa));
+    setFileiras(await montar());
+  }, []);
+
+  useEffect(() => {
+    let vivo = true;
+    // O que já está guardado aparece logo; as contas velhas se atualizam depois.
+    const carga = ListaVod.carregar();
+    (async () => {
+      await new Promise<void>((ok) => setTimeout(() => ok(), 0));
+      if (vivo && ListaVod.itens().length) await recarregar();
+      await carga;
+      if (vivo) await recarregar();
+    })();
+    const a = ListaVod.aoMudar(() => vivo && recarregar());
+    const b = Progresso.aoMudar(() => vivo && recarregar());
+    return () => {
+      vivo = false;
+      a();
+      b();
+    };
+  }, [recarregar]);
+
+  const escolher = useCallback((e: Escolha) => aoEscolher(e), [aoEscolher]);
+
+  if (!fileiras) {
+    return (
+      <View style={estilos.centro}>
+        <ActivityIndicator color={cores.acento} size="large" />
+      </View>
+    );
+  }
+  if (!fileiras.length) {
+    return (
+      <View style={estilos.tela}>
+        <Text style={estilos.pagina}>ON DEMAND</Text>
+        <Text style={estilos.vazio}>
+          {temLista
+            ? 'As suas listas não têm filmes nem séries. Listas com usuário e senha (Xtream) e listas .m3u com filmes e episódios aparecem aqui.'
+            : 'Adicione a sua lista em Ajustes › Minhas listas: os filmes e as séries dela aparecem aqui.'}
+        </Text>
+      </View>
+    );
+  }
+  const linhaInicial = Math.min(lembrado.linha, fileiras.length - 1);
+  if (lembrado.linha !== linhaInicial) {
+    lembrado.linha = linhaInicial;
+    lembrado.coluna = 0;
+  }
+  return (
+    <View style={estilos.tela}>
+      <Destaque />
+      <Text style={estilos.pagina}>ON DEMAND</Text>
+      <View style={estilos.espacoDestaque} />
+      <FlatList
+        ref={lista}
+        data={fileiras}
+        keyExtractor={(f) => f.nome}
+        initialNumToRender={3}
+        maxToRenderPerBatch={2}
+        windowSize={5}
+        initialScrollIndex={linhaInicial > 0 ? linhaInicial : undefined}
+        getItemLayout={(_, i) => ({length: ALTURA_FILEIRA, offset: ALTURA_FILEIRA * i, index: i})}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={estilos.filas}
+        renderItem={({item, index}) => <LinhaDeCapas fileira={item} linha={index} aoEscolher={escolher} />}
+      />
+    </View>
+  );
+};
+
+const estilos = StyleSheet.create({
+  tela: {flex: 1},
+  centro: {flex: 1, alignItems: 'center', justifyContent: 'center'},
+  fundoGrupo: {position: 'absolute', left: 0, right: 0, top: 0, bottom: 0},
+  fundo: {...StyleSheet.absoluteFillObject, opacity: 0.55},
+  pagina: {marginLeft: dp(56), marginTop: dp(12), color: cores.acento, fontSize: dp(18), fontWeight: '500', letterSpacing: dp(2)},
+  destaque: {position: 'absolute', left: dp(56), top: dp(46), width: dp(620), height: dp(130)},
+  espacoDestaque: {height: dp(120)},
+  titulo: {color: cores.texto, fontSize: dp(32), fontWeight: '500'},
+  meta: {marginTop: dp(4), color: cores.acento, fontSize: dp(17)},
+  sinopse: {marginTop: dp(8), color: 'rgba(255,255,255,0.85)', fontSize: dp(16), lineHeight: dp(22)},
+  filas: {paddingLeft: dp(30), paddingBottom: dp(120)},
+  fileira: {height: ALTURA_FILEIRA},
+  fileiraNome: {marginLeft: dp(14), marginTop: dp(6), color: cores.texto, fontSize: dp(20), fontWeight: '500'},
+  vazio: {marginTop: dp(120), marginHorizontal: dp(140), color: cores.texto, fontSize: dp(24), lineHeight: dp(34), textAlign: 'center'},
+});
