@@ -23,7 +23,11 @@ fundo é o `fundo_app.jpg` do TV Box.
 - Pacote da loja: `npm run build:app` → `build/armv7-release/saimovega_armv7.vpkg`.
 
 ## Módulos nativos
-Declarados em `manifest.toml` ([needs]): async storage (`IAsyncStorage__AsyncStorage_1`) e svg (`ISVG_0`). Sem a declaração o módulo chega nulo.
+Declarados em `manifest.toml` ([needs]): async storage (`IAsyncStorage__AsyncStorage_1`), svg (`ISVG_0`),
+sistema de arquivos (`IKeplerFileSystem_0`) e mídia (`IW3cmedia_3`). Sem a declaração o módulo chega nulo.
+Os serviços de mídia (mediametrics, mediabuffer, mediatransform, audio.stream/control/system, media.server,
+playersession) e o teclado (inputmethod) ficam em [wants], como pede a página "Media Player setup" da
+Vega 2.0: sem eles o sistema nega a ligação e o vídeo carrega mas não sai.
 
 ## Versão de loja
 `LOJA = true` (src/versao.ts), como o TV Box da Play e o Roku da loja: sem Apoie, Eventos, addons nem
@@ -39,4 +43,12 @@ leitura de listas do site e das TVs. Mudou lá, copiar de novo (fora do lint).
   fundo do app, Painel lateral (painel_lateral.xml), Ajustes com Minhas listas, formulário
   Adicionar/Editar lista (dialogo_minha_lista.xml), Início vazio igual ao TV Box. Listas baixadas e lidas
   (M3U e Xtream), canais guardados em /data (kepler-file-system).
+- Etapa 2 (Ao vivo): `src/componentes/Player.tsx` (W3C Media + hls.js da Amazon para HLS, URL direta para
+  MP4/MKV) e `src/telas/AoVivo.tsx`: canal em tela cheia, ↑/↓ e CH+/CH− trocam de canal, OK abre a lista
+  (alvo invisível de tela cheia recebe o foco: sem nada focável o OK não chega como "select"), VOLTAR fecha
+  a lista ou sai, faixa com logo/número/nome/servidor por 5 s, fonte que falha passa para a próxima, e canal
+  que já tocou e caiu é reaberto no mesmo servidor até 3 vezes antes de desistir. Campos de texto: o teclado
+  só abre com OK (como no TV Box); navegando, o campo é um botão que mostra o texto.
+- No emulador o som do vídeo falha às vezes (`novaaudiosink ... InvalidArgumentError`): é do emulador;
+  a reabertura cobre.
 - Reinstalar o pacote de desenvolvimento apaga os dados do app (listas somem).

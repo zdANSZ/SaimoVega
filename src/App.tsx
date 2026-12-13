@@ -3,6 +3,7 @@ import {ImageBackground, StatusBar, StyleSheet, View} from 'react-native';
 import {BarraDoTopo, Aba} from './componentes/BarraDoTopo';
 import {Inicio} from './telas/Inicio';
 import {Ajustes} from './telas/Ajustes';
+import {AoVivo} from './telas/AoVivo';
 import {Aviso} from './telas/Aviso';
 import {PainelRaiz} from './componentes/Painel';
 import {cores} from './tema';
@@ -51,6 +52,17 @@ export const App = () => {
         return <Inicio />;
     }
   };
+
+  // Ao vivo é tela cheia, sem o menu do topo (como a MainActivity do TV Box); VOLTAR volta ao Início.
+  if (aba === 'aovivo') {
+    return (
+      <View style={estilos.app}>
+        <StatusBar hidden />
+        <AoVivo aoSair={() => setAba('inicio')} />
+        <PainelRaiz />
+      </View>
+    );
+  }
 
   return (
     <ImageBackground source={require('./assets/fundo_app.jpg')} resizeMode="cover" style={estilos.app}>

@@ -13,6 +13,9 @@ target = "2.0"
 
 [needs]
 [[needs.module]]
+id = "/com.amazon.kepler.w3cmedia_2@IW3cmedia_3"
+
+[[needs.module]]
 id = "/com.amazon.kepler.kepler_file_system_0@IKeplerFileSystem_0"
 
 [[needs.module]]
@@ -22,6 +25,37 @@ id = "/com.amazon.kepler.svg_3@ISVG_0"
 id = "/com.amazon.kepler.async_storage__async_storage_2@IAsyncStorage__AsyncStorage_1"
 
 [wants]
+# Mídia (docs Vega 2.0, media-player-setup): análise, buffer, decodificação, áudio e sessão.
+[[wants.service]]
+id = "com.amazon.mediametrics.service"
+
+[[wants.privilege]]
+id = "com.amazon.devconf.privilege.accessibility"
+
+[[wants.service]]
+id = "com.amazon.mediabuffer.service"
+
+[[wants.service]]
+id = "com.amazon.mediatransform.service"
+
+[[wants.service]]
+id = "com.amazon.audio.stream"
+
+[[wants.service]]
+id = "com.amazon.audio.control"
+
+[[wants.service]]
+id = "com.amazon.media.server"
+
+[[wants.service]]
+id = "com.amazon.media.playersession.service"
+
+[[wants.service]]
+id = "com.amazon.audio.system"
+
+# Teclado do sistema nos campos de texto (Minhas listas).
+[[wants.service]]
+id = "com.amazon.inputmethod.service"
 [[wants.module]]
 id = "/com.amazon.kepler.net.net_manager@INetManager"
 

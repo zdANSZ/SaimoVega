@@ -1,1 +1,4 @@
 src/compartilhado/
+src/hlsjsplayer/
+src/PlayerBase.ts
+src/PlayerInterface.ts
