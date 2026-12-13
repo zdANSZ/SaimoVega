@@ -3,6 +3,7 @@ import {ActivityIndicator, BackHandler, FlatList, Image, Pressable, ScrollView, 
 import {Degrade} from '../componentes/Degrade';
 import {Icone, NomeIcone} from '../componentes/Icone';
 import {Episodio, ListaVod, Temporada, Titulo} from '../core/listaVod';
+import {fontesDoFilme} from '../core/acervoSaimo';
 import {Marca, Progresso, tempo, visto} from '../core/progresso';
 import {cores, dp} from '../tema';
 
@@ -101,7 +102,7 @@ export const Ficha = ({titulo, aoVoltar, aoTocar}: {titulo: Titulo; aoVoltar: ()
   const [tIndice, setTIndice] = useState(0);
   const [marcaFilme, setMarcaFilme] = useState<Marca | null>(null);
   const [marcasSerie, setMarcasSerie] = useState<Marca[]>([]);
-  const [, setVersao] = useState(0);
+  const [versao, setVersao] = useState(0);
   const rolagem = useRef<ScrollView>(null);
 
   useEffect(() => {
@@ -124,6 +125,10 @@ export const Ficha = ({titulo, aoVoltar, aoTocar}: {titulo: Titulo; aoVoltar: ()
       }
     };
     ler();
+    // Filme do Saimo: as fontes vêm agora (filmes-<letra>.txt).
+    if (!titulo.serie && titulo.saimo && !titulo.fontes.length) {
+      fontesDoFilme(titulo).then(() => vivo && setVersao((v) => v + 1));
+    }
     if (titulo.serie) {
       ListaVod.episodios(titulo).then((t) => {
         if (!vivo) return;
@@ -225,12 +230,12 @@ export const Ficha = ({titulo, aoVoltar, aoTocar}: {titulo: Titulo; aoVoltar: ()
               </View>
             ) : null}
             <Text numberOfLines={1} style={estilos.generos}>
-              {titulo.grupo}
+              {titulo.generos?.length ? titulo.generos.join(', ') : titulo.grupo}
             </Text>
             <View style={estilos.botoes}>
               {podeAssistir ? (
                 <BotaoFicha rotulo={rotulo} icone="play" principal focoInicial aoEscolher={assistir} />
-              ) : titulo.serie && temporadas === null ? (
+              ) : (titulo.serie && temporadas === null) || (titulo.saimo && !titulo.serie && versao === 0) ? (
                 <ActivityIndicator color={cores.acento} />
               ) : (
                 <Text style={estilos.aviso}>{titulo.serie ? 'Essa série não tem episódios na lista' : 'Esse filme não tem fonte'}</Text>

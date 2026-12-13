@@ -17,6 +17,7 @@ import {classificarItem, tituloDoFilme} from '../compartilhado/classificarM3u';
 import {deLink, urlApi, urlEpisodio, urlFilme, verificarEntrada, type ContaXtream} from '../compartilhado/xtream';
 import {Arquivos} from './arquivos';
 import {buscarTexto} from './rede';
+import {episodiosDoSaimo} from './acervoSaimo';
 
 interface FilmeGuardado {t: string; c: string; g: string; u: string[]; a: string; n: number; d: number; x: boolean; s2?: string}
 interface EpGuardado {s: number; e: number; t: string; u: string}
@@ -50,7 +51,11 @@ export interface Titulo {
   /** Filme: as fontes. Série: vazio até abrir (temporadas). */
   fontes: string[];
   temporadas?: Temporada[];
-  lista: {id: string; serie?: string; indice: number; novo: number};
+  /** Título de "Minhas listas" (ausente nos do Saimo). */
+  lista?: {id: string; serie?: string; indice: number; novo: number};
+  /** Título do acervo do Saimo (core/acervoSaimo.ts): fontes e episódios pedidos ao abrir. */
+  saimo?: boolean;
+  generos?: string[];
 }
 
 const DOZE_HORAS = 12 * 3600 * 1000;
@@ -410,7 +415,12 @@ export class ListaVod {
   /** Temporadas e episódios de uma série (pedidos ao abrir a série). */
   static async episodios(item: Titulo): Promise<Temporada[]> {
     if (item.temporadas) return item.temporadas;
+    if (item.saimo) {
+      item.temporadas = await episodiosDoSaimo(item);
+      return item.temporadas;
+    }
     const ref = item.lista;
+    if (!ref) return [];
     const g = this.porLista.get(ref.id);
     let eps: EpGuardado[] = [];
     const extras = new Map<string, {imagem?: string; sinopse?: string; duracao?: string}>();

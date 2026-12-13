@@ -1,0 +1,270 @@
+/**
+ * Conta Saimo no Fire TV (Vega): entrar pelo QR do celular e sincronizar com
+ * os outros aparelhos. Mesmo pacote `{t:"dados"}` e mesma API do site, das
+ * TVs e do TV Box (Saimo-TV/src/conta/conta.ts): onde parou, endereços das
+ * listas do Saimo e Minhas listas (só as de link). Sem perfis nem favoritos
+ * ainda: vai e vem pelo perfil principal.
+ */
+import {armazem} from './armazem';
+import {Enderecos, normalizar} from './enderecos';
+import {MinhasListas} from './minhasListas';
+import {Progresso} from './progresso';
+
+export const CONTA_API = 'https://conta.saimo-tv.com.br';
+const CHAVE = 'saimo-conta-v1';
+const CHAVE_LINKS_EM = 'saimo_links_em';
+const PERIODICO = 15 * 60 * 1000;
+const INTERVALO_MINIMO = 5 * 60 * 1000;
+
+type Obj = Record<string, any>;
+
+export interface EstadoConta {
+  token: string | null;
+  email: string | null;
+  sincronizadaEm: number;
+  erro: string | null;
+  sincronizando: boolean;
+}
+
+let estado: EstadoConta = {token: null, email: null, sincronizadaEm: 0, erro: null, sincronizando: false};
+const ouvintes = new Set<(e: EstadoConta) => void>();
+let carregada = false;
+
+export const estadoConta = () => estado;
+export function aoMudarConta(f: (e: EstadoConta) => void): () => void {
+  ouvintes.add(f);
+  return () => ouvintes.delete(f);
+}
+
+function mudar(p: Partial<EstadoConta>) {
+  estado = {...estado, ...p};
+  ouvintes.forEach((f) => f(estado));
+}
+
+async function gravarSessao() {
+  if (!estado.token) await armazem.apagar(CHAVE);
+  else await armazem.gravar(CHAVE, JSON.stringify({token: estado.token, email: estado.email, sincronizadaEm: estado.sincronizadaEm}));
+}
+
+export async function carregarConta(): Promise<void> {
+  if (carregada) return;
+  carregada = true;
+  try {
+    const v = JSON.parse((await armazem.ler(CHAVE)) || 'null');
+    if (v && v.token) mudar({token: String(v.token), email: v.email ?? null, sincronizadaEm: Number(v.sincronizadaEm) || 0});
+  } catch {
+    // sem sessão
+  }
+}
+
+export class ErroConta extends Error {}
+
+async function api(metodo: string, rota: string, corpo?: unknown, token: string | null = estado.token): Promise<any> {
+  let r: Awaited<ReturnType<typeof fetch>>;
+  try {
+    r = await fetch(CONTA_API + rota, {
+      method: metodo,
+      headers: token ? {'content-type': 'application/json', authorization: `Bearer ${token}`} : {'content-type': 'text/plain;charset=UTF-8'},
+      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+    });
+  } catch {
+    throw new ErroConta('Sem conexão com a conta Saimo agora');
+  }
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && token) {
+    mudar({token: null, email: null, sincronizadaEm: 0});
+    await gravarSessao();
+  }
+  if (!r.ok) throw new ErroConta(j?.mensagem || 'Não deu certo: tente de novo');
+  return j;
+}
+
+/* ───────────── entrar pelo celular ───────────── */
+
+export interface PedidoTv {
+  aparelhoCodigo: string;
+  codigo: string;
+  url: string;
+  expiraEm: number;
+  intervaloMs: number;
+}
+
+export async function pedirCodigoDaTv(): Promise<PedidoTv> {
+  const j = await api('POST', '/v1/tv/pedir', {aparelho: 'Saimo no Fire TV'}, null);
+  return {
+    aparelhoCodigo: String(j.aparelhoCodigo),
+    codigo: String(j.codigo),
+    url: String(j.url),
+    expiraEm: Number(j.expiraEm) || Date.now() + 600_000,
+    intervaloMs: (Number(j.intervalo) || 5) * 1000,
+  };
+}
+
+/** `true` quando o celular aprovou (já entra); `false` se ainda espera; `null` se o código venceu. */
+export async function conferirAprovacao(p: PedidoTv): Promise<boolean | null> {
+  const j = await api('POST', '/v1/tv/estado', {aparelhoCodigo: p.aparelhoCodigo}, null);
+  if (j.estado === 'aprovado' && j.token) {
+    mudar({token: String(j.token), email: j.conta?.email ?? null, sincronizadaEm: 0, erro: null});
+    await gravarSessao();
+    setTimeout(() => void sincronizar(true), 500);
+    return true;
+  }
+  return j.estado === 'vencido' ? null : false;
+}
+
+export async function sairDaConta(): Promise<void> {
+  try {
+    await api('POST', '/v1/sair', {});
+  } catch {
+    // sai daqui mesmo assim
+  }
+  mudar({token: null, email: null, sincronizadaEm: 0, erro: null});
+  await gravarSessao();
+}
+
+/* ───────────── o pacote ───────────── */
+
+const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+const letraDe = (t: string) => {
+  const l = semAcento(t).charAt(0).toUpperCase();
+  return /[A-Z]/.test(l) ? l : '#';
+};
+
+async function linksEm(): Promise<number> {
+  return Number(await armazem.ler(CHAVE_LINKS_EM)) || 0;
+}
+
+async function montarPacote(): Promise<Obj> {
+  const marcas = await Progresso.todas();
+  const progresso = marcas
+    .filter((m) => m.dur > 0 && m.pos > 0)
+    .map((m) => ({
+      tipo: m.serie ? 's' : 'f',
+      titulo: m.titulo,
+      ano: '',
+      letra: letraDe(m.titulo),
+      temporada: m.serie ? m.temporada ?? 0 : 0,
+      episodio: m.serie ? m.episodio ?? 0 : 0,
+      pos: Math.round(m.pos * 1000),
+      dur: Math.round(m.dur * 1000),
+      em: m.em,
+    }))
+    .filter((x) => !(x.tipo === 's' && !(x.temporada > 0 && x.episodio > 0)));
+  await Enderecos.carregar();
+  const listas = {
+    canais: Enderecos.canais,
+    filmes: Enderecos.filmes,
+    em: await linksEm(),
+    minhas: (await MinhasListas.listas()).filter((l) => !!l.link).map((l) => ({nome: l.nome, link: l.link})),
+  };
+  return {t: 'dados', progresso, favTitulos: [], favCanais: [], listas};
+}
+
+async function aplicarPacote(p: Obj): Promise<void> {
+  if (!p || typeof p !== 'object') return;
+  const principal = Array.isArray(p.perfis) ? (p.perfis as Obj[]).find((x) => x && x.id === 'principal') ?? p : p;
+  const chegou: Obj[] = Array.isArray(principal.progresso) ? principal.progresso : [];
+  for (const x of chegou) {
+    const titulo = typeof x?.titulo === 'string' ? x.titulo : '';
+    const pos = Number(x?.pos) / 1000;
+    const dur = Number(x?.dur) / 1000;
+    if (!titulo || !(dur > 0)) continue;
+    const serie = x.tipo === 's';
+    await Progresso.juntar({
+      titulo,
+      capa: '',
+      serie,
+      temporada: serie ? Number(x.temporada) || undefined : undefined,
+      episodio: serie ? Number(x.episodio) || undefined : undefined,
+      pos,
+      dur,
+      em: Number(x.em) || 0,
+    });
+  }
+  const l = p.listas;
+  if (l && typeof l === 'object') {
+    const em = Number(l.em) || 0;
+    const local = await linksEm();
+    const canais = typeof l.canais === 'string' ? normalizar(l.canais) : null;
+    const filmes = typeof l.filmes === 'string' ? normalizar(l.filmes) : null;
+    if (canais !== null && filmes !== null) {
+      await Enderecos.carregar();
+      let c = Enderecos.canais;
+      let f = Enderecos.filmes;
+      if (em > local) {
+        c = canais;
+        f = filmes;
+      } else if (local === 0) {
+        if (canais && !c) c = canais;
+        if (filmes && !f) f = filmes;
+      }
+      if (c !== Enderecos.canais || f !== Enderecos.filmes) {
+        await Enderecos.definir(c, f);
+        await armazem.gravar(CHAVE_LINKS_EM, String(em > local ? em : Date.now()));
+      }
+    }
+    const minhas: Obj[] = Array.isArray(l.minhas) ? l.minhas : [];
+    for (const m of minhas) {
+      const link = typeof m?.link === 'string' ? m.link.trim() : '';
+      if (!/^https?:\/\//i.test(link) || (await MinhasListas.listas()).some((x) => x.link === link)) continue;
+      try {
+        await MinhasListas.adicionar(link, typeof m.nome === 'string' ? m.nome : '');
+      } catch {
+        // fora do ar ou no limite: segue
+      }
+    }
+  }
+}
+
+/* ───────────── sincronizar ───────────── */
+
+let ultimoEnviado = '';
+let emCurso: Promise<void> | null = null;
+
+/** Com mudança aqui: manda (PUT) e aplica o que voltou juntado. Sem mudança: só baixa (GET). */
+export function sincronizar(forcar = false): Promise<void> {
+  if (!estado.token) return Promise.resolve();
+  if (emCurso) return emCurso;
+  emCurso = (async () => {
+    mudar({sincronizando: true});
+    try {
+      const pacote = await montarPacote();
+      const texto = JSON.stringify(pacote);
+      const remoto = forcar || texto !== ultimoEnviado ? await api('PUT', '/v1/dados', {dados: pacote}) : await api('GET', '/v1/dados');
+      if (remoto?.dados) await aplicarPacote(remoto.dados);
+      ultimoEnviado = JSON.stringify(await montarPacote());
+      mudar({sincronizadaEm: Date.now(), erro: null});
+      await gravarSessao();
+    } catch (e) {
+      mudar({erro: e instanceof Error ? e.message : 'Não consegui sincronizar'});
+    } finally {
+      mudar({sincronizando: false});
+      emCurso = null;
+    }
+  })();
+  return emCurso;
+}
+
+let agendado: ReturnType<typeof setTimeout> | null = null;
+function agendar() {
+  if (!estado.token) return;
+  if (agendado) clearTimeout(agendado);
+  const espera = Math.max(15000, INTERVALO_MINIMO - (Date.now() - estado.sincronizadaEm));
+  agendado = setTimeout(() => {
+    agendado = null;
+    void sincronizar();
+  }, espera);
+}
+
+let iniciada = false;
+/** Na abertura: carrega a sessão, sincroniza e liga os avisos de mudança. */
+export async function iniciarConta(): Promise<void> {
+  await carregarConta();
+  if (iniciada) return;
+  iniciada = true;
+  Progresso.aoMudar(agendar);
+  MinhasListas.aoMudar(agendar);
+  Enderecos.aoMudar(agendar);
+  setInterval(() => void sincronizar(), PERIODICO);
+  if (estado.token) setTimeout(() => void sincronizar(), 3000);
+}

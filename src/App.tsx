@@ -11,6 +11,7 @@ import {PlayerVod} from './telas/PlayerVod';
 import type {Titulo} from './core/listaVod';
 import {PainelRaiz} from './componentes/Painel';
 import {cores} from './tema';
+import {iniciarConta} from './core/conta';
 
 function horaAgora(): string {
   const d = new Date();
@@ -26,6 +27,7 @@ export const App = () => {
   const [video, setVideo] = useState<PedidoDeVideo | null>(null);
   
   useEffect(() => {
+    void iniciarConta();
     setPronto(true);
     const sair = () => undefined;
     const t = setInterval(() => setRelogio(horaAgora()), 15000);

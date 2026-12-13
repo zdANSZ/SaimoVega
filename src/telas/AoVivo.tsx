@@ -4,6 +4,7 @@ import {TVFocusGuideView, useTVEventHandler} from '@amazon-devices/react-native-
 import {Player} from '../componentes/Player';
 import {Degrade} from '../componentes/Degrade';
 import {Canal, MinhasListas} from '../core/minhasListas';
+import {canaisDoSaimo} from '../core/canaisSaimo';
 import {cores, dp} from '../tema';
 
 /**
@@ -74,7 +75,16 @@ export const AoVivo = ({aoSair}: {aoSair: () => void}) => {
   const tempo = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    MinhasListas.canais().then(setCanais);
+    // Os do endereço do Saimo primeiro, depois as listas da pessoa; nome repetido ganha o da lista.
+    Promise.all([canaisDoSaimo().catch(() => [] as Canal[]), MinhasListas.canais()]).then(([saimo, minhas]) => {
+      const usados = new Set(saimo.map((c) => c.nome));
+      const extras = minhas.map((c) => {
+        const nome = usados.has(c.nome) ? `${c.nome} (${c.grupo})` : c.nome;
+        usados.add(nome);
+        return nome === c.nome ? c : {...c, nome};
+      });
+      setCanais([...saimo, ...extras]);
+    });
   }, []);
 
   const mostrarBanner = useCallback(() => {

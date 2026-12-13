@@ -4,6 +4,8 @@ import {Capa, LARGURA_CAPA} from '../componentes/Capa';
 import {Degrade} from '../componentes/Degrade';
 import {ListaVod, Titulo} from '../core/listaVod';
 import {MinhasListas} from '../core/minhasListas';
+import {titulosDoSaimo} from '../core/acervoSaimo';
+import {Enderecos} from '../core/enderecos';
 import {Marca, Progresso} from '../core/progresso';
 import {cores, dp} from '../tema';
 
@@ -114,12 +116,28 @@ const LinhaDeCapas = memo(({fileira, linha, aoEscolher}: {fileira: Fileira; linh
   );
 });
 
+/** Fileiras do acervo do Saimo: filmes e séries por gênero, os gêneros com mais títulos primeiro. */
+function fileirasDoSaimo(titulos: Titulo[]): Fileira[] {
+  const porGenero = new Map<string, Titulo[]>();
+  for (const t of titulos) {
+    const chave = `${t.serie ? 'Séries' : 'Filmes'} · ${t.grupo}`;
+    if (!porGenero.has(chave)) porGenero.set(chave, []);
+    porGenero.get(chave)!.push(t);
+  }
+  return [...porGenero.entries()]
+    .filter(([, l]) => l.length >= 4)
+    .sort((a, b) => b[1].length - a[1].length)
+    .slice(0, 30)
+    .map(([nome, l]) => ({nome, itens: l.slice(0, POR_FILEIRA).map((titulo) => ({titulo}))}));
+}
+
 async function montar(): Promise<Fileira[]> {
   const cats = ListaVod.categorias();
   const saida: Fileira[] = [];
+  const doSaimo = await titulosDoSaimo().catch(() => [] as Titulo[]);
   const marcas = await Progresso.continuar();
   if (marcas.length) {
-    const todos = ListaVod.itens();
+    const todos = [...doSaimo, ...ListaVod.itens()];
     const porNome = new Map<string, Titulo>();
     for (const t of todos) {
       const k = `${t.titulo.toLowerCase()}|${t.serie}`;
@@ -131,6 +149,7 @@ async function montar(): Promise<Fileira[]> {
       .slice(0, 30);
     if (itens.length) saida.push({nome: 'Continuar assistindo', itens});
   }
+  saida.push(...fileirasDoSaimo(doSaimo));
   for (const c of cats) saida.push({nome: c.titulo, itens: c.itens.slice(0, POR_FILEIRA).map((titulo) => ({titulo}))});
   return saida;
 }
@@ -142,7 +161,8 @@ export const OnDemand = ({aoEscolher}: {aoEscolher: (e: Escolha) => void}) => {
 
   const recarregar = useCallback(async () => {
     const l = await MinhasListas.listas();
-    setTemLista(l.some((x) => x.ativa));
+    await Enderecos.carregar();
+    setTemLista(l.some((x) => x.ativa) || !!Enderecos.filmes);
     setFileiras(await montar());
   }, []);
 
@@ -152,16 +172,18 @@ export const OnDemand = ({aoEscolher}: {aoEscolher: (e: Escolha) => void}) => {
     const carga = ListaVod.carregar();
     (async () => {
       await new Promise<void>((ok) => setTimeout(() => ok(), 0));
-      if (vivo && ListaVod.itens().length) await recarregar();
+      await recarregar();
       await carga;
       if (vivo) await recarregar();
     })();
     const a = ListaVod.aoMudar(() => vivo && recarregar());
+    const c = Enderecos.aoMudar(() => vivo && recarregar());
     const b = Progresso.aoMudar(() => vivo && recarregar());
     return () => {
       vivo = false;
       a();
       b();
+      c();
     };
   }, [recarregar]);
 

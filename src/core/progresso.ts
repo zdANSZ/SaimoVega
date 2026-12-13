@@ -86,6 +86,21 @@ export const Progresso = {
     ouvintes.forEach((f) => f());
   },
 
+  /** Todas as marcas (para a Conta Saimo). */
+  async todas(): Promise<Marca[]> {
+    return Object.values(await tudo());
+  },
+
+  /** Marca que veio de outro aparelho: fica a mais recente. */
+  async juntar(m: Marca) {
+    const t = await tudo();
+    const k = chaveDe(m.titulo, m.temporada, m.episodio);
+    const atual = t[k];
+    if (atual && atual.em >= m.em) return;
+    t[k] = {...m, capa: m.capa || atual?.capa || ''};
+    await armazem.gravar(CHAVE, JSON.stringify(t));
+  },
+
   aoMudar(f: () => void): () => void {
     ouvintes.add(f);
     return () => ouvintes.delete(f);

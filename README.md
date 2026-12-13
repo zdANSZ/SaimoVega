@@ -63,6 +63,14 @@ leitura de listas do site e das TVs. Mudou lá, copiar de novo (fora do lint).
   título, não pelo id).
 - `[network-traffic-policy.cleartext] allowed-domains = ["*"]` no manifest: sem isso o player recusa
   `http://` ("Invalid or insecure URI scheme"), e quase toda lista de IPTV usa http.
+- Lista do Saimo e sincronia (13/12, pedido do Gabriel, como a Roku da loja): Ajustes ganhou "Conta Saimo"
+  (`src/telas/ContaTela.tsx` + `src/core/conta.ts`: QR do `/v1/tv/pedir`, confere `/v1/tv/estado`, pacote
+  `{t:"dados"}` com onde parou, endereços das listas do Saimo e Minhas listas de link; PUT/GET `/v1/dados`, a cada
+  15 min e 5 min depois de mudar algo) e "Endereços das listas do Saimo" (`src/telas/EnderecosSaimo.tsx`, confere
+  `catalogo.txt`/`busca.txt` antes de salvar). Canais do Saimo: `src/core/canaisSaimo.ts` (catalogo.txt, Adulto
+  fora). Filmes e séries do Saimo: `src/core/acervoSaimo.ts` (fichas.txt; fontes de `filmes-<letra>.txt` e
+  episódios de `series-<letra>[-n].txt` só ao abrir), fileiras por gênero no On Demand. Ainda sem perfis,
+  favoritos e addons.
 - No emulador o som do vídeo falha às vezes (`novaaudiosink ... InvalidArgumentError`): é do emulador;
   a reabertura cobre.
 - Reinstalar o pacote de desenvolvimento apaga os dados do app (listas somem).

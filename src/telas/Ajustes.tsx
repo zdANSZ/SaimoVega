@@ -4,6 +4,10 @@ import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
 import {LinhaPainel, Painel} from '../componentes/Painel';
 import {detalheDaLista, MinhaLista, MinhasListas} from '../core/minhasListas';
 import {AdicionarLista} from './AdicionarLista';
+import {EnderecosSaimo} from './EnderecosSaimo';
+import {ContaTela} from './ContaTela';
+import {aoMudarConta, estadoConta} from '../core/conta';
+import {Enderecos} from '../core/enderecos';
 import {cores, dp} from '../tema';
 import {VERSAO} from '../versao';
 
@@ -14,6 +18,19 @@ import {VERSAO} from '../versao';
 export const Ajustes = () => {
   const [listas, setListas] = useState<MinhaLista[]>([]);
   const [formulario, setFormulario] = useState<{editar?: MinhaLista} | null>(null);
+  const [enderecos, setEnderecos] = useState(false);
+  const [contaAberta, setContaAberta] = useState(false);
+  const [conta, setConta] = useState(estadoConta());
+  useEffect(() => aoMudarConta(setConta), []);
+  const [resumoSaimo, setResumoSaimo] = useState('');
+  useEffect(() => {
+    const ler = () =>
+      Enderecos.carregar().then(() =>
+        setResumoSaimo(`Canais: ${Enderecos.canais ? 'ativa' : 'desligada'} · Filmes e séries: ${Enderecos.filmes ? 'ativa' : 'desligada'}`),
+      );
+    ler();
+    return Enderecos.aoMudar(ler);
+  }, []);
   /** De que linha o painel ou o formulário saiu: o foco volta a ela ao fechar. */
   const [ultima, setUltima] = useState('adicionar');
   const [volta, setVolta] = useState(0);
@@ -64,7 +81,30 @@ export const Ajustes = () => {
       </View>
       <TVFocusGuideView autoFocus style={estilos.lista}>
         <ScrollView contentContainerStyle={estilos.listaConteudo}>
+          <Text style={estilos.secao}>CONTA</Text>
+          <LinhaPainel
+            key={`conta-${volta}`}
+            primeiro={volta > 0 && ultima === 'conta'}
+            item={{
+              texto: 'Conta Saimo',
+              detalhe: conta.token ? `${conta.email || 'Conectada'} · sincroniza onde parou e as listas` : 'Entrar pelo celular (QR) para sincronizar',
+              acao: () => setContaAberta(true),
+            }}
+            aoEscolher={() => {
+              setUltima('conta');
+              setContaAberta(true);
+            }}
+          />
           <Text style={estilos.secao}>MINHAS LISTAS</Text>
+          <LinhaPainel
+            key={`saimo-${volta}`}
+            primeiro={volta > 0 && ultima === 'saimo'}
+            item={{texto: 'Endereços das listas do Saimo', detalhe: resumoSaimo, acao: () => setEnderecos(true)}}
+            aoEscolher={() => {
+              setUltima('saimo');
+              setEnderecos(true);
+            }}
+          />
           {listas.map((l) => (
             <LinhaPainel
               key={`${l.id}-${volta}`}
@@ -85,6 +125,22 @@ export const Ajustes = () => {
           />
         </ScrollView>
       </TVFocusGuideView>
+      {contaAberta ? (
+        <ContaTela
+          aoFechar={() => {
+            setContaAberta(false);
+            devolverFoco();
+          }}
+        />
+      ) : null}
+      {enderecos ? (
+        <EnderecosSaimo
+          aoFechar={() => {
+            setEnderecos(false);
+            devolverFoco();
+          }}
+        />
+      ) : null}
       {formulario ? (
         <AdicionarLista
           editar={formulario.editar}
