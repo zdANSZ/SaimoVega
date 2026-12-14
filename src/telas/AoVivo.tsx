@@ -7,6 +7,7 @@ import {Canal, MinhasListas} from '../core/minhasListas';
 import {canaisDoSaimo} from '../core/canaisSaimo';
 import {Addons} from '../core/addons';
 import {Favoritos} from '../core/favoritos';
+import {aoComando} from '../core/connect';
 import {canaisDosAddons, ehCanalDeAddon, resolverCanalDeAddon} from '../compartilhado/addonCanais';
 import {cores, dp} from '../tema';
 
@@ -205,6 +206,25 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
       setAviso('Este canal não abriu em nenhum servidor agora. Tente outro canal.');
     }
   }, [canal, fonte, mostrarBanner]);
+
+  // Saimo Connect: ↑/↓ e CH trocam de canal, OK abre/fecha a lista, "tune" sintoniza pelo nome.
+  useEffect(
+    () =>
+      aoComando((m) => {
+        if (m.t === 'key') {
+          const c = String(m.code ?? '');
+          if (c === 'UP' || c === 'CH_UP') sintonizar(indice - 1);
+          else if (c === 'DOWN' || c === 'CH_DOWN') sintonizar(indice + 1);
+          else if (c === 'OK') setLista((l) => !l);
+        } else if (m.t === 'tune' && typeof m.channel === 'string' && canais) {
+          const nome = m.channel.trim().toLowerCase();
+          const i = canais.findIndex((c) => c.nome.toLowerCase() === nome);
+          const j = i >= 0 ? i : canais.findIndex((c) => c.nome.toLowerCase().includes(nome));
+          if (j >= 0) sintonizar(j);
+        }
+      }),
+    [canais, indice, sintonizar],
+  );
 
   // Vigia (como no TV Box): fonte que não começa a tocar em 20 s nem dá erro passa para a próxima.
   useEffect(() => {

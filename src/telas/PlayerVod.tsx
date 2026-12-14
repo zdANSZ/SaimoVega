@@ -7,6 +7,7 @@ import {Icone} from '../componentes/Icone';
 import {Episodio, Temporada} from '../core/listaVod';
 import {Progresso, tempo} from '../core/progresso';
 import {fontesDoEpisodioDeAddon} from '../core/vodAddons';
+import {aoComando} from '../core/connect';
 import {cores, dp} from '../tema';
 import type {PedidoDeVideo} from './Ficha';
 
@@ -208,6 +209,27 @@ export const PlayerVod = ({pedido: inicial, aoSair}: {pedido: PedidoDeVideo; aoS
         break;
     }
   });
+
+  // Saimo Connect: ◀/▶ andam 10 s, OK pausa, "seek"/"play"/"pause" do celular.
+  useEffect(
+    () =>
+      aoComando((m) => {
+        const t = String(m.t ?? '');
+        if (t === 'key') {
+          const c = String(m.code ?? '');
+          if (c === 'LEFT') andar(-10);
+          else if (c === 'RIGHT') andar(10);
+          else if (c === 'OK' || c === 'PLAY') alternarPausa();
+          else if (c === 'UP' || c === 'DOWN') mostrarBarra();
+        } else if (t === 'seek') {
+          if (typeof m.delta === 'number') andar(m.delta);
+          else if (typeof m.to === 'number') andar(m.to - ultimo.current.pos);
+        } else if (t === 'playPause') alternarPausa();
+        else if (t === 'play') player.current?.continuar();
+        else if (t === 'pause') player.current?.pausar();
+      }),
+    [andar, alternarPausa, mostrarBarra],
+  );
 
   const url = pedido.fontes[fonte] ?? null;
 

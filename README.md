@@ -82,6 +82,15 @@ leitura de listas do site e das TVs. Mudou lá, copiar de novo (fora do lint).
   Favoritos (`src/telas/FavoritosTela.tsx`: canal abre no Ao vivo, título abre a ficha). Favoritar: botão na ficha;
   no Ao vivo, a tecla ≡ do controle (no pacote de desenvolvimento ela abre o menu do React Native). Vão e vêm na
   Conta Saimo (favCanais/favTitulos). Ao vivo ganhou o vigia: fonte que não toca em 20 s passa para a próxima.
+- Saimo Connect (13/12): `src/core/connect.ts` + Ajustes › Controlar pelo celular (`src/telas/ConnectTela.tsx`). O
+  app não abre porta: como nas TVs Samsung/LG, o celular deixa a 8999 aberta (TvReversa, "sala" para Fire TV) e a
+  TV liga em `ws://<celular>:8999/tv`. A TV acha o celular sozinha: pega o próprio IP (`keplerscript-netmgr-lib`,
+  serviço `com.amazon.network.service` e privilégio net-info no manifest) e procura na rede /24 quem responde
+  `{"app":"saimo-celular"}`; o último fica guardado. Conversa igual: tvhello, hello/welcome, ping/pong, state,
+  `dados` (sincronia nos dois sentidos, mesmo pacote da Conta Saimo) e comandos (abrir tela, tune, ↑/↓/CH no Ao
+  vivo, ◀/▶/OK/seek/play/pause no player, Voltar e Início). Testado: celular no emulador + Fire TV virtual
+  (`adb forward tcp:8999 tcp:8999` no celular; o Fire TV acha 10.0.2.2). Com o emulador do celular ligado, o `vda`
+  precisa de `-s emulator-5554`.
 - No emulador o som do vídeo falha às vezes (`novaaudiosink ... InvalidArgumentError`): é do emulador;
   a reabertura cobre.
 - Reinstalar o pacote de desenvolvimento apaga os dados do app (listas somem).

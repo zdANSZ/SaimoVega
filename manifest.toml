@@ -25,6 +25,12 @@ id = "/com.amazon.kepler.svg_3@ISVG_0"
 id = "/com.amazon.kepler.async_storage__async_storage_2@IAsyncStorage__AsyncStorage_1"
 
 [wants]
+[[wants.service]]
+id = "com.amazon.network.service"
+
+[[wants.privilege]]
+id = "com.amazon.network.privilege.net-info"
+
 # Mídia (docs Vega 2.0, media-player-setup): análise, buffer, decodificação, áudio e sessão.
 [[wants.service]]
 id = "com.amazon.mediametrics.service"

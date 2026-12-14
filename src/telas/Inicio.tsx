@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {Icone, NomeIcone} from '../componentes/Icone';
 import {MinhasListas} from '../core/minhasListas';
+import {Enderecos} from '../core/enderecos';
 import {AdicionarLista} from './AdicionarLista';
 import {cores, dp} from '../tema';
 
@@ -36,9 +37,16 @@ export const Inicio = () => {
   const [formulario, setFormulario] = useState(false);
   const [volta, setVolta] = useState(0);
   useEffect(() => {
-    const ver = () => MinhasListas.listas().then((l) => setTemLista(l.length > 0));
+    // Lista própria ou endereço do Saimo (vindo dos Ajustes, da conta ou do celular pelo Connect).
+    const ver = () =>
+      Promise.all([MinhasListas.listas(), Enderecos.carregar()]).then(([l]) => setTemLista(l.length > 0 || !!Enderecos.canais || !!Enderecos.filmes));
     ver();
-    return MinhasListas.aoMudar(ver);
+    const a = MinhasListas.aoMudar(ver);
+    const b = Enderecos.aoMudar(ver);
+    return () => {
+      a();
+      b();
+    };
   }, []);
   if (temLista === null) return null;
   return (

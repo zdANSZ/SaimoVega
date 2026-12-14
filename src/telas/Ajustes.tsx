@@ -6,6 +6,8 @@ import {detalheDaLista, MinhaLista, MinhasListas} from '../core/minhasListas';
 import {AdicionarLista} from './AdicionarLista';
 import {EnderecosSaimo} from './EnderecosSaimo';
 import {ContaTela} from './ContaTela';
+import {ConnectTela} from './ConnectTela';
+import {aoMudarConnect, estadoConnect} from '../core/connect';
 import {AdicionarAddon} from './AdicionarAddon';
 import {Addons} from '../core/addons';
 import type {AddonRecord} from '../compartilhado/addonProtocol';
@@ -23,6 +25,9 @@ export const Ajustes = () => {
   const [formulario, setFormulario] = useState<{editar?: MinhaLista} | null>(null);
   const [enderecos, setEnderecos] = useState(false);
   const [contaAberta, setContaAberta] = useState(false);
+  const [connectAberto, setConnectAberto] = useState(false);
+  const [connect, setConnect] = useState(estadoConnect());
+  useEffect(() => aoMudarConnect(setConnect), []);
   const [addons, setAddons] = useState<AddonRecord[]>([]);
   const [novoAddon, setNovoAddon] = useState(false);
   useEffect(() => {
@@ -126,6 +131,19 @@ export const Ajustes = () => {
               setContaAberta(true);
             }}
           />
+          <LinhaPainel
+            key={`connect-${volta}`}
+            primeiro={volta > 0 && ultima === 'connect'}
+            item={{
+              texto: 'Controlar pelo celular',
+              detalhe: connect.conectado ? `Conectado a ${connect.nome || connect.celular}` : 'Saimo Connect: o celular vira controle',
+              acao: () => setConnectAberto(true),
+            }}
+            aoEscolher={() => {
+              setUltima('connect');
+              setConnectAberto(true);
+            }}
+          />
           <Text style={estilos.secao}>MINHAS LISTAS</Text>
           <LinhaPainel
             key={`saimo-${volta}`}
@@ -182,6 +200,14 @@ export const Ajustes = () => {
         <AdicionarAddon
           aoFechar={() => {
             setNovoAddon(false);
+            devolverFoco();
+          }}
+        />
+      ) : null}
+      {connectAberto ? (
+        <ConnectTela
+          aoFechar={() => {
+            setConnectAberto(false);
             devolverFoco();
           }}
         />

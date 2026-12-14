@@ -1,4 +1,5 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
+import {aoComando, avisarEstado, iniciarConnect, informarTela} from './core/connect';
 import {ImageBackground, StatusBar, StyleSheet, View} from 'react-native';
 import {BarraDoTopo, Aba} from './componentes/BarraDoTopo';
 import {Inicio} from './telas/Inicio';
@@ -19,6 +20,26 @@ function horaAgora(): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+/** Nomes de tela do Connect (os mesmos do TV Box e das TVs) e as abas daqui. */
+const ABA_DO_CONNECT: Record<string, Aba> = {
+  inicio: 'inicio',
+  aovivo: 'aovivo',
+  ondemand: 'ondemand',
+  favoritos: 'favoritos',
+  radios: 'radios',
+  busca: 'buscar',
+  ajustes: 'ajustes',
+};
+const TELA_DO_CONNECT: Partial<Record<Aba, string>> = {
+  inicio: 'home',
+  aovivo: 'live',
+  ondemand: 'ondemand',
+  favoritos: 'favorites',
+  radios: 'radios',
+  buscar: 'search',
+  ajustes: 'settings',
+};
+
 export const App = () => {
   const [pronto, setPronto] = useState(false);
   const [aba, setAba] = useState<Aba>('inicio');
@@ -27,6 +48,56 @@ export const App = () => {
   const [ficha, setFicha] = useState<Titulo | null>(null);
   const [video, setVideo] = useState<PedidoDeVideo | null>(null);
   const [canalInicial, setCanalInicial] = useState<string | undefined>(undefined);
+
+  // Saimo Connect: o celular manda abrir telas, sintonizar, voltar e ir ao início.
+  const vivo = useRef({aba, ficha, video});
+  vivo.current = {aba, ficha, video};
+  useEffect(() => {
+    informarTela(() => {
+      const {aba: a, video: v, ficha: f} = vivo.current;
+      return {
+        mode: v ? 'vod' : a === 'aovivo' ? 'live' : 'idle',
+        playing: !!v || a === 'aovivo',
+        screen: v ? 'player' : f ? 'ficha' : TELA_DO_CONNECT[a] ?? a,
+        title: v ? v.titulo.titulo : f ? f.titulo : undefined,
+      };
+    });
+    void iniciarConnect();
+    return aoComando((m) => {
+      const t = String(m.t ?? '');
+      if (t === 'abrir') {
+        const destino = ABA_DO_CONNECT[String(m.tela ?? '')];
+        if (destino) {
+          setVideo(null);
+          setFicha(null);
+          setAba(destino);
+        }
+      } else if (t === 'tune' && typeof m.channel === 'string') {
+        setVideo(null);
+        setFicha(null);
+        // Já no Ao vivo, a própria tela troca de canal (ouve o mesmo comando).
+        if (vivo.current.aba !== 'aovivo') {
+          setCanalInicial(m.channel);
+          setAba('aovivo');
+        }
+      } else if (t === 'key') {
+        const code = String(m.code ?? '');
+        if (code === 'HOME') {
+          setVideo(null);
+          setFicha(null);
+          setAba('inicio');
+        } else if (code === 'BACK') {
+          const {video: v, ficha: f, aba: a} = vivo.current;
+          if (v) setVideo(null);
+          else if (f) setFicha(null);
+          else if (a !== 'inicio') setAba('inicio');
+        }
+      }
+    });
+  }, []);
+  useEffect(() => {
+    avisarEstado();
+  }, [aba, ficha, video]);
   
   useEffect(() => {
     void iniciarConta();

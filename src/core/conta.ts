@@ -137,6 +137,16 @@ async function linksEm(): Promise<number> {
   return Number(await armazem.ler(CHAVE_LINKS_EM)) || 0;
 }
 
+/** O pacote `{t:"dados"}` desta TV (também vai ao celular pelo Saimo Connect). */
+export async function pacoteDaTv(): Promise<Obj> {
+  return montarPacote();
+}
+
+/** Junta um pacote `{t:"dados"}` (da conta ou do celular pelo Connect) ao que esta TV tem. */
+export async function aplicarDados(p: Obj): Promise<void> {
+  return aplicarPacote(p);
+}
+
 async function montarPacote(): Promise<Obj> {
   const marcas = await Progresso.todas();
   const progresso = marcas
