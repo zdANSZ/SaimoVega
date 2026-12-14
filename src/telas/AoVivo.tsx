@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {BackHandler, FlatList, Image, Pressable, StyleSheet, Text, View} from 'react-native';
 import {TVFocusGuideView, useTVEventHandler} from '@amazon-devices/react-native-kepler';
 import {Player} from '../componentes/Player';
@@ -9,6 +9,8 @@ import {Addons} from '../core/addons';
 import {Favoritos} from '../core/favoritos';
 import {aoComando} from '../core/connect';
 import {canaisDosAddons, ehCanalDeAddon, resolverCanalDeAddon} from '../compartilhado/addonCanais';
+import {separarPorLista, OpcaoDeLista} from '../compartilhado/filtroDeLista';
+import {armazem} from '../core/armazem';
 import {cores, dp} from '../tema';
 
 /**
@@ -17,6 +19,7 @@ import {cores, dp} from '../tema';
  * no OK. Para cima/baixo troca de canal; a fonte que falha passa para a próxima.
  */
 const BANNER_MS = 5000;
+const CHAVE_LISTA = 'saimo_filtro_lista';
 
 const LinhaCanal = ({
   canal,
@@ -67,7 +70,16 @@ const LinhaCanal = ({
 export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial?: string}) => {
   /** Canal pedido pelos Favoritos: só na abertura. */
   const inicial = useRef(canalInicial);
-  const [canais, setCanais] = useState<Canal[] | null>(null);
+  const [todos, setTodos] = useState<Canal[] | null>(null);
+  // Filtro do Ao vivo: todas as listas ou só uma que a pessoa colocou.
+  const [fontesDeCanal, setFontesDeCanal] = useState<{listas: OpcaoDeLista[]; addons: OpcaoDeLista[]}>({listas: [], addons: []});
+  const [escolhida, setEscolhida] = useState('');
+  const [focoLista, setFocoLista] = useState(false);
+  const filtro = useMemo(
+    () => (todos ? separarPorLista(todos, fontesDeCanal.listas, fontesDeCanal.addons, escolhida) : null),
+    [todos, fontesDeCanal, escolhida],
+  );
+  const canais = filtro ? filtro.visiveis : null;
   const [indice, setIndice] = useState(0);
   const [fonte, setFonte] = useState(0);
   const [lista, setLista] = useState(false);
@@ -90,20 +102,36 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
         .then((a) => canaisDosAddons(a))
         .then((l) => l.map((c): Canal => ({id: c.id, nome: c.nome, logo: c.logo, grupo: c.grupo, fontes: [{url: c.url}]})))
         .catch(() => [] as Canal[]),
-    ]).then(([saimo, minhas, doAddon]) => {
+      MinhasListas.listas().catch(() => []),
+      Addons.ativos().catch(() => []),
+      armazem.ler(CHAVE_LISTA),
+    ]).then(([saimo, minhas, doAddon, listas, addons, guardada]) => {
       const usados = new Set(saimo.map((c) => c.nome));
       const extras = [...minhas, ...doAddon].map((c) => {
         const nome = usados.has(c.nome) ? `${c.nome} (${c.grupo})` : c.nome;
         usados.add(nome);
         return nome === c.nome ? c : {...c, nome};
       });
-      const todos = [...saimo, ...extras];
-      setCanais(todos);
+      const tudo = [...saimo, ...extras];
+      const fontes = {
+        listas: listas.map((l) => ({id: l.id, nome: l.nome})),
+        addons: addons.map((a) => ({id: a.id, nome: a.manifest.name})),
+      };
+      let lista = guardada || '';
       if (inicial.current) {
         const alvo = inicial.current;
-        const i = todos.findIndex((c) => c.nome === alvo);
+        let visiveis = separarPorLista(tudo, fontes.listas, fontes.addons, lista).visiveis;
+        // Favorito de outra lista: mostra todas para achar o canal.
+        if (!visiveis.some((c) => c.nome === alvo)) {
+          lista = '';
+          visiveis = tudo;
+        }
+        const i = visiveis.findIndex((c) => c.nome === alvo);
         if (i >= 0) setIndice(i);
       }
+      setFontesDeCanal(fontes);
+      setEscolhida(lista);
+      setTodos(tudo);
     });
   }, []);
 
@@ -130,6 +158,19 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
   useEffect(() => {
     if (canais?.length) mostrarBanner();
   }, [canais, mostrarBanner]);
+
+  /** OK na pílula "Lista": passa para a próxima; o canal no ar segue se for dela. */
+  const proximaLista = () => {
+    if (!todos || !filtro) return;
+    const ids = ['', ...filtro.opcoes.map((o) => o.id)];
+    const nova = ids[(ids.indexOf(filtro.escolha) + 1) % ids.length];
+    const visiveis = separarPorLista(todos, fontesDeCanal.listas, fontesDeCanal.addons, nova).visiveis;
+    const i = visiveis.findIndex((c) => c.id === canais?.[indice]?.id);
+    setEscolhida(nova);
+    armazem.gravar(CHAVE_LISTA, nova);
+    setIndice(Math.max(0, i));
+    if (i < 0) setFonte(0);
+  };
 
   useTVEventHandler((e) => {
     if (e.eventKeyAction !== 0 || lista) return;
@@ -307,7 +348,21 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
             <Text style={estilos.listaTeclado}>123</Text>
             <Text style={estilos.listaConta}>{canais.length}</Text>
           </View>
+          {filtro && filtro.opcoes.length > 0 ? (
+            <Pressable
+              role="button"
+              aria-label="Trocar a lista de canais"
+              onFocus={() => setFocoLista(true)}
+              onBlur={() => setFocoLista(false)}
+              onPress={proximaLista}
+              style={[estilos.pilulaLista, focoLista && estilos.pilulaListaFoco]}>
+              <Text numberOfLines={1} style={estilos.pilulaListaTexto}>
+                {`Lista: ${filtro.opcoes.find((o) => o.id === filtro.escolha)?.nome ?? 'Todas'}`}
+              </Text>
+            </Pressable>
+          ) : null}
           <FlatList
+            key={filtro?.escolha}
             style={estilos.listaCanais}
             contentContainerStyle={estilos.listaConteudo}
             data={canais}
@@ -380,6 +435,19 @@ const estilos = StyleSheet.create({
   listaTeclado: {color: cores.acento, fontSize: dp(18), fontWeight: '500', marginRight: dp(12)},
   listaConta: {color: '#a8b4c0', fontSize: dp(17)},
   listaCanais: {flex: 1},
+  pilulaLista: {
+    alignSelf: 'flex-start',
+    marginLeft: dp(32),
+    marginBottom: dp(6),
+    paddingHorizontal: dp(18),
+    paddingVertical: dp(8),
+    borderRadius: dp(20),
+    borderWidth: dp(2),
+    borderColor: 'transparent',
+    backgroundColor: '#ffffff1a',
+  },
+  pilulaListaFoco: {borderColor: cores.acento},
+  pilulaListaTexto: {color: '#ffffff', fontSize: dp(17), fontWeight: '500'},
   listaConteudo: {paddingLeft: dp(16), paddingTop: dp(6), paddingRight: dp(20), paddingBottom: dp(16)},
   linha: {
     flexDirection: 'row',

@@ -7,6 +7,10 @@ desenha numa tela lógica de 960x540 como o Vega; os ícones são os mesmos
 vetores Material (`src/icones.json`, gerado de `res/drawable/ic_*.xml`); o
 fundo é o `fundo_app.jpg` do TV Box.
 
+## Ao vivo: filtro de lista
+
+- **Filtro de lista no Ao vivo:** escolha todas as listas ou só uma que você colocou (lista principal, "Minhas listas" ou addon de canais). Pílula acima da lista de canais: OK passa para a próxima.
+
 ## Ambiente
 - O SDK não aceita caminho com espaço ("SSD 1TB"). Tudo fica numa imagem no SSD,
   `DEV/VegaDev/VegaDev.sparsebundle`, montada em `/Volumes/VegaDev`
