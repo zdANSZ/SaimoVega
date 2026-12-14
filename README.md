@@ -96,6 +96,10 @@ leitura de listas do site e das TVs. Mudou lá, copiar de novo (fora do lint).
   `src/core/radios.ts` (radios.txt do endereço de canais e rádios das listas; tocando em tela cheia, ▲▼ trocam).
   No emulador as rádios (AAC/MP3 ao vivo) dão "Internal data stream error" — o mesmo problema de som do emulador;
   conferir num Fire TV de verdade.
+- Perfis (13/12, docs/perfis.md): `src/core/perfis.ts` + `src/telas/PerfisTela.tsx` ("Quem está assistindo?" com 2+
+  perfis, gerenciar: criar/editar/apagar com nome e avatar; o avatar ativo fica no menu do topo). Favoritos e onde
+  parou usam a chave com `@<id>` fora do principal; o pacote de sincronia (conta e Connect) leva `perfis` e
+  `perfisRemovidos`. Ainda sem PIN e sem perfil Kids.
 - No emulador o som do vídeo falha às vezes (`novaaudiosink ... InvalidArgumentError`): é do emulador;
   a reabertura cobre.
 - Reinstalar o pacote de desenvolvimento apaga os dados do app (listas somem).

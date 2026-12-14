@@ -12,6 +12,8 @@ import {PlayerVod} from './telas/PlayerVod';
 import {FavoritosTela} from './telas/FavoritosTela';
 import {BuscaTela} from './telas/BuscaTela';
 import {RadiosTela} from './telas/RadiosTela';
+import {PerfisTela} from './telas/PerfisTela';
+import {Perfis} from './core/perfis';
 import type {Titulo} from './core/listaVod';
 import {PainelRaiz} from './componentes/Painel';
 import {cores} from './tema';
@@ -105,7 +107,11 @@ export const App = () => {
   
   useEffect(() => {
     void iniciarConta();
-    setPronto(true);
+    // Perfis carregados antes da primeira tela; com 2 ou mais, abre em "Quem está assistindo?".
+    Perfis.carregar().then(() => {
+      if (Perfis.lista().length >= 2) setAba('perfil');
+      setPronto(true);
+    });
     const sair = () => undefined;
     const t = setInterval(() => setRelogio(horaAgora()), 15000);
     return () => {
@@ -149,7 +155,7 @@ export const App = () => {
       case 'apoie':
         return <Aviso titulo="Apoie o Saimo" texto="O Saimo é gratuito e mantido por quem usa." />;
       case 'perfil':
-        return <Aviso titulo="Perfis" texto="Quem está assistindo?" />;
+        return <PerfisTela aoEscolher={() => setAba('inicio')} />;
       default:
         return <Inicio />;
     }

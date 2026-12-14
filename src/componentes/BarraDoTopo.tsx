@@ -1,9 +1,10 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Animated, Easing, Image, Pressable, StyleSheet, Text, View} from 'react-native';
+import {Animated, Easing, Pressable, StyleSheet, Text, View} from 'react-native';
 import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
 import {Icone, NomeIcone} from './Icone';
 import {cores, dp} from '../tema';
 import {LOJA} from '../versao';
+import {AvatarDoPerfil} from '../telas/PerfisTela';
 
 export type Aba =
   | 'perfil'
@@ -122,7 +123,7 @@ export const BarraDoTopo = ({aba, aoEscolher, relogio}: Props) => {
         onBlur={() => setFocoPerfil(false)}
         onPress={() => aoEscolher('perfil')}
         style={[estilos.perfil, focoPerfil && estilos.perfilFoco]}>
-        <Image source={require('../assets/icone.png')} style={estilos.perfilImagem} />
+        <AvatarDoPerfil tamanho={dp(24)} />
       </Pressable>
       <TVFocusGuideView autoFocus style={estilos.abas}>
         {ABAS.map((a) =>

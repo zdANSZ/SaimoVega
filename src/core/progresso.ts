@@ -4,6 +4,7 @@
  * ao atualizar e o id da posição mudaria junto.
  */
 import {armazem} from './armazem';
+import {Perfis, sufixoDe} from './perfis';
 
 export interface Marca {
   pos: number;
@@ -19,6 +20,12 @@ export interface Marca {
 const CHAVE = 'saimo_progresso';
 const LIMITE = 200;
 let cache: Record<string, Marca> | null = null;
+let cacheDe = '';
+const chaveAtual = () => CHAVE + Perfis.sufixo();
+// Trocou de perfil: o que está na memória é do outro.
+Perfis.aoMudar(() => {
+  cache = null;
+});
 const ouvintes = new Set<() => void>();
 
 const base = (titulo: string) => titulo.toLowerCase().replace(/\s+/g, ' ').trim();
@@ -26,9 +33,10 @@ export const chaveDe = (titulo: string, temporada?: number, episodio?: number) =
   temporada ? `${base(titulo)}|${temporada}|${episodio}` : base(titulo);
 
 async function tudo(): Promise<Record<string, Marca>> {
-  if (cache) return cache;
+  if (cache && cacheDe === chaveAtual()) return cache;
+  cacheDe = chaveAtual();
   try {
-    const v = JSON.parse((await armazem.ler(CHAVE)) || '{}');
+    const v = JSON.parse((await armazem.ler(cacheDe)) || '{}');
     cache = v && typeof v === 'object' ? v : {};
   } catch {
     cache = {};
@@ -53,7 +61,7 @@ export const Progresso = {
       chaves.sort((a, b) => t[a].em - t[b].em);
       for (const k of chaves.slice(0, chaves.length - LIMITE)) delete t[k];
     }
-    await armazem.gravar(CHAVE, JSON.stringify(t));
+    await armazem.gravar(chaveAtual(), JSON.stringify(t));
     ouvintes.forEach((f) => f());
   },
 
@@ -82,13 +90,42 @@ export const Progresso = {
     const t = await tudo();
     const b = base(titulo);
     for (const k of Object.keys(t)) if (t[k].serie === serie && (k === b || k.startsWith(b + '|'))) delete t[k];
-    await armazem.gravar(CHAVE, JSON.stringify(t));
+    await armazem.gravar(chaveAtual(), JSON.stringify(t));
     ouvintes.forEach((f) => f());
   },
 
-  /** Todas as marcas (para a Conta Saimo). */
-  async todas(): Promise<Marca[]> {
-    return Object.values(await tudo());
+  /** Todas as marcas (para a Conta Saimo); `perfil` lê as de outro perfil. */
+  async todas(perfil?: string): Promise<Marca[]> {
+    if (perfil === undefined) return Object.values(await tudo());
+    try {
+      return Object.values(JSON.parse((await armazem.ler(CHAVE + sufixoDe(perfil))) || '{}'));
+    } catch {
+      return [];
+    }
+  },
+
+  /** Junta marcas vindas de fora no perfil `perfil` (o ativo ou outro). */
+  async juntarNoPerfil(perfil: string, marcas: Marca[]) {
+    const k = CHAVE + sufixoDe(perfil);
+    const ativo = k === chaveAtual();
+    let t: Record<string, Marca>;
+    if (ativo) t = await tudo();
+    else {
+      try {
+        t = JSON.parse((await armazem.ler(k)) || '{}');
+      } catch {
+        t = {};
+      }
+    }
+    let mudou = false;
+    for (const m of marcas) {
+      const c = chaveDe(m.titulo, m.temporada, m.episodio);
+      if (t[c] && t[c].em >= m.em) continue;
+      t[c] = {...m, capa: m.capa || t[c]?.capa || ''};
+      mudou = true;
+    }
+    if (mudou) await armazem.gravar(k, JSON.stringify(t));
+    if (mudou && ativo) ouvintes.forEach((f) => f());
   },
 
   /** Marca que veio de outro aparelho: fica a mais recente. */
@@ -98,7 +135,7 @@ export const Progresso = {
     const atual = t[k];
     if (atual && atual.em >= m.em) return;
     t[k] = {...m, capa: m.capa || atual?.capa || ''};
-    await armazem.gravar(CHAVE, JSON.stringify(t));
+    await armazem.gravar(chaveAtual(), JSON.stringify(t));
   },
 
   aoMudar(f: () => void): () => void {

@@ -4,6 +4,7 @@
  * Conta Saimo (favCanais e favTitulos do pacote).
  */
 import {armazem} from './armazem';
+import {Perfis, sufixoDe} from './perfis';
 import type {Titulo} from './listaVod';
 
 const CHAVE = 'saimo_favoritos_v1';
@@ -24,12 +25,28 @@ interface Guardado {
 }
 
 let cache: Guardado | null = null;
+let cacheDe = '';
+const chaveAtual = () => CHAVE + Perfis.sufixo();
+Perfis.aoMudar(() => {
+  cache = null;
+  ouvintes.forEach((f) => f());
+});
 const ouvintes = new Set<() => void>();
 
-async function tudo(): Promise<Guardado> {
-  if (cache) return cache;
+async function lerGuardado(k: string): Promise<Guardado> {
   try {
-    const v = JSON.parse((await armazem.ler(CHAVE)) || 'null');
+    const v = JSON.parse((await armazem.ler(k)) || 'null');
+    return v && Array.isArray(v.canais) && Array.isArray(v.titulos) ? v : {canais: [], titulos: []};
+  } catch {
+    return {canais: [], titulos: []};
+  }
+}
+
+async function tudo(): Promise<Guardado> {
+  if (cache && cacheDe === chaveAtual()) return cache;
+  cacheDe = chaveAtual();
+  try {
+    const v = JSON.parse((await armazem.ler(cacheDe)) || 'null');
     cache = v && Array.isArray(v.canais) && Array.isArray(v.titulos) ? v : {canais: [], titulos: []};
   } catch {
     cache = {canais: [], titulos: []};
@@ -38,7 +55,7 @@ async function tudo(): Promise<Guardado> {
 }
 
 async function gravar() {
-  await armazem.gravar(CHAVE, JSON.stringify(cache));
+  await armazem.gravar(chaveAtual(), JSON.stringify(cache));
   ouvintes.forEach((f) => f());
 }
 
@@ -92,6 +109,19 @@ export const Favoritos = {
       }
     }
     if (mudou) await gravar();
+  },
+  /** Os favoritos de um perfil (para o pacote de sincronia). */
+  async doPerfil(perfil: string): Promise<Guardado> {
+    return sufixoDe(perfil) === Perfis.sufixo() ? tudo() : lerGuardado(CHAVE + sufixoDe(perfil));
+  },
+  /** Soma favoritos vindos de fora no perfil `perfil`. */
+  async juntarNoPerfil(perfil: string, canais: string[], titulos: {titulo: string; serie: boolean; ano?: string; em?: number}[]) {
+    if (sufixoDe(perfil) === Perfis.sufixo()) return this.juntar(canais, titulos);
+    const k = CHAVE + sufixoDe(perfil);
+    const g = await lerGuardado(k);
+    for (const nome of canais) if (nome && !g.canais.some((c) => c.nome === nome)) g.canais.push({nome, em: Date.now()});
+    for (const t of titulos) if (t.titulo && !g.titulos.some((x) => mesmo(x, t))) g.titulos.push({titulo: t.titulo, serie: t.serie, capa: '', ano: t.ano, em: t.em || Date.now()});
+    await armazem.gravar(k, JSON.stringify(g));
   },
   aoMudar(f: () => void): () => void {
     ouvintes.add(f);
