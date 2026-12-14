@@ -91,6 +91,11 @@ leitura de listas do site e das TVs. Mudou lá, copiar de novo (fora do lint).
   vivo, ◀/▶/OK/seek/play/pause no player, Voltar e Início). Testado: celular no emulador + Fire TV virtual
   (`adb forward tcp:8999 tcp:8999` no celular; o Fire TV acha 10.0.2.2). Com o emulador do celular ligado, o `vda`
   precisa de `-s emulator-5554`.
+- Busca e Rádios (13/12): `src/telas/BuscaTela.tsx` (canais do Saimo e das listas, filmes/séries do Saimo e das
+  listas; o "Escrever"/pesquisa do celular pelo Connect escreve no campo) e `src/telas/RadiosTela.tsx` +
+  `src/core/radios.ts` (radios.txt do endereço de canais e rádios das listas; tocando em tela cheia, ▲▼ trocam).
+  No emulador as rádios (AAC/MP3 ao vivo) dão "Internal data stream error" — o mesmo problema de som do emulador;
+  conferir num Fire TV de verdade.
 - No emulador o som do vídeo falha às vezes (`novaaudiosink ... InvalidArgumentError`): é do emulador;
   a reabertura cobre.
 - Reinstalar o pacote de desenvolvimento apaga os dados do app (listas somem).

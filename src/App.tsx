@@ -10,6 +10,8 @@ import {OnDemand} from './telas/OnDemand';
 import {Ficha, PedidoDeVideo} from './telas/Ficha';
 import {PlayerVod} from './telas/PlayerVod';
 import {FavoritosTela} from './telas/FavoritosTela';
+import {BuscaTela} from './telas/BuscaTela';
+import {RadiosTela} from './telas/RadiosTela';
 import type {Titulo} from './core/listaVod';
 import {PainelRaiz} from './componentes/Painel';
 import {cores} from './tema';
@@ -48,6 +50,8 @@ export const App = () => {
   const [ficha, setFicha] = useState<Titulo | null>(null);
   const [video, setVideo] = useState<PedidoDeVideo | null>(null);
   const [canalInicial, setCanalInicial] = useState<string | undefined>(undefined);
+  /** Rádio tocando em tela cheia (sem o menu do topo). */
+  const [radioCheia, setRadioCheia] = useState(false);
 
   // Saimo Connect: o celular manda abrir telas, sintonizar, voltar e ir ao início.
   const vivo = useRef({aba, ficha, video});
@@ -129,11 +133,19 @@ export const App = () => {
           />
         );
       case 'buscar':
-        return <Aviso titulo="Buscar" texto="Busque canais, filmes e séries." />;
+        return (
+          <BuscaTela
+            aoAbrirCanal={(nome) => {
+              setCanalInicial(nome);
+              setAba('aovivo');
+            }}
+            aoEscolher={setFicha}
+          />
+        );
       case 'eventos':
         return <Aviso titulo="Eventos" texto="Os jogos nos canais da sua lista, com o placar ao vivo." />;
       case 'radios':
-        return <Aviso titulo="Rádios" texto="As rádios da sua lista." />;
+        return <RadiosTela aoTelaCheia={setRadioCheia} />;
       case 'apoie':
         return <Aviso titulo="Apoie o Saimo" texto="O Saimo é gratuito e mantido por quem usa." />;
       case 'perfil':
@@ -182,7 +194,8 @@ export const App = () => {
   return (
     <ImageBackground source={require('./assets/fundo_app.jpg')} resizeMode="cover" style={estilos.app}>
       <StatusBar hidden />
-      <BarraDoTopo aba={aba} aoEscolher={setAba} relogio={relogio} />
+      {/* Rádio tocando em tela cheia: some o menu, a tela da rádio continua a mesma (não reinicia). */}
+      {aba === 'radios' && radioCheia ? null : <BarraDoTopo aba={aba} aoEscolher={setAba} relogio={relogio} />}
       {pronto ? <View style={estilos.conteudo}>{tela()}</View> : null}
       <PainelRaiz />
     </ImageBackground>
