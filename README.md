@@ -11,6 +11,10 @@ fundo é o `fundo_app.jpg` do TV Box.
 
 - **Filtro de lista no Ao vivo:** escolha todas as listas ou só uma que você colocou (lista principal, "Minhas listas" ou addon de canais). Pílula acima da lista de canais: OK passa para a próxima.
 
+## Ao vivo: fonte lembrada por canal
+
+Cada canal abre na última fonte que você assistiu nele (a que tocou ou a que você escolheu), por perfil. Guardada pelo endereço, não pelo número; se ela saiu do catálogo, volta à primeira. Se ela não abrir, a troca automática passa pelas outras, dando a volta. `src/core/fonteDoCanal.ts`.
+
 ## Ambiente
 - O SDK não aceita caminho com espaço ("SSD 1TB"). Tudo fica numa imagem no SSD,
   `DEV/VegaDev/VegaDev.sparsebundle`, montada em `/Volumes/VegaDev`

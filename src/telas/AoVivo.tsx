@@ -10,6 +10,7 @@ import {Favoritos} from '../core/favoritos';
 import {aoComando} from '../core/connect';
 import {canaisDosAddons, ehCanalDeAddon, resolverCanalDeAddon} from '../compartilhado/addonCanais';
 import {separarPorLista, OpcaoDeLista} from '../compartilhado/filtroDeLista';
+import {FonteDoCanal} from '../core/fonteDoCanal';
 import {armazem} from '../core/armazem';
 import {cores, dp} from '../tema';
 
@@ -89,8 +90,17 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
   // antes de pular para o próximo — até 3 vezes seguidas.
   const [recarga, setRecarga] = useState(0);
   const tocou = useRef(false);
+  /** Fonte em que a tentativa começou: a troca automática dá a volta até ela. */
+  const fonteInicial = useRef(0);
   const reaberturas = useRef(0);
   const tempo = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /** O canal abre na última fonte assistida nele. */
+  const abrirNaLembrada = useCallback((c: Canal | undefined) => {
+    const f = FonteDoCanal.indice(c);
+    fonteInicial.current = f;
+    setFonte(f);
+  }, []);
 
   useEffect(() => {
     // Os do endereço do Saimo primeiro, depois as listas da pessoa; nome repetido ganha o da lista.
@@ -105,6 +115,7 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
       MinhasListas.listas().catch(() => []),
       Addons.ativos().catch(() => []),
       armazem.ler(CHAVE_LISTA),
+      FonteDoCanal.carregar(),
     ]).then(([saimo, minhas, doAddon, listas, addons, guardada]) => {
       const usados = new Set(saimo.map((c) => c.nome));
       const extras = [...minhas, ...doAddon].map((c) => {
@@ -129,11 +140,13 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
         const i = visiveis.findIndex((c) => c.nome === alvo);
         if (i >= 0) setIndice(i);
       }
+      const abertos = separarPorLista(tudo, fontes.listas, fontes.addons, lista).visiveis;
+      abrirNaLembrada(abertos.find((c) => c.nome === inicial.current) ?? abertos[0]);
       setFontesDeCanal(fontes);
       setEscolhida(lista);
       setTodos(tudo);
     });
-  }, []);
+  }, [abrirNaLembrada]);
 
   const mostrarBanner = useCallback(() => {
     setBanner(true);
@@ -145,14 +158,15 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
     (i: number) => {
       if (!canais?.length) return;
       const n = canais.length;
-      setIndice(((i % n) + n) % n);
-      setFonte(0);
+      const alvo = ((i % n) + n) % n;
+      setIndice(alvo);
+      abrirNaLembrada(canais[alvo]);
       setAviso(null);
       tocou.current = false;
       reaberturas.current = 0;
       mostrarBanner();
     },
-    [canais, mostrarBanner],
+    [canais, mostrarBanner, abrirNaLembrada],
   );
 
   useEffect(() => {
@@ -169,7 +183,7 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
     setEscolhida(nova);
     armazem.gravar(CHAVE_LISTA, nova);
     setIndice(Math.max(0, i));
-    if (i < 0) setFonte(0);
+    if (i < 0) abrirNaLembrada(visiveis[0]);
   };
 
   useTVEventHandler((e) => {
@@ -240,8 +254,9 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
       return;
     }
     tocou.current = false;
-    if (fonte + 1 < canal.fontes.length) {
-      setFonte(fonte + 1);
+    const seguinte = (fonte + 1) % canal.fontes.length;
+    if (seguinte !== fonteInicial.current) {
+      setFonte(seguinte);
       mostrarBanner();
     } else {
       setAviso('Este canal não abriu em nenhum servidor agora. Tente outro canal.');
@@ -294,6 +309,7 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
         aoTocar={() => {
           tocou.current = true;
           setAviso(null);
+          if (canal) FonteDoCanal.guardar(canal, fonte);
         }}
       />
 
