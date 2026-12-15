@@ -10,3 +10,5 @@ build
 node_modules
 CMakeUserPresets.json
 npm-debug.log
+# Chave das listas cifradas, gerada no build.
+src/core/chavesListas.ts

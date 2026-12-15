@@ -111,3 +111,7 @@ leitura de listas do site e das TVs. Mudou lá, copiar de novo (fora do lint).
 - No emulador o som do vídeo falha às vezes (`novaaudiosink ... InvalidArgumentError`): é do emulador;
   a reabertura cobre.
 - Reinstalar o pacote de desenvolvimento apaga os dados do app (listas somem).
+
+## Listas cifradas
+
+Endereços de listas do Saimo que publicam a pasta cifrada são lidos cifrados (formato em SaimoCatalogos/docs/listas-cifradas.md), inclusive `mix-canais.pages.dev` e `mix-filmes.pages.dev`. Fire TV: `src/core/cofre.ts` e `cofreCifra.ts` (o mesmo de Samsung/LG); a chave é gerada por `scripts/chaves.mjs` antes do build e não vai para o Git.
