@@ -115,3 +115,6 @@ leitura de listas do site e das TVs. Mudou lá, copiar de novo (fora do lint).
 ## Listas cifradas
 
 Endereços de listas do Saimo que publicam a pasta cifrada são lidos cifrados (formato em SaimoCatalogos/docs/listas-cifradas.md), inclusive `mix-canais.pages.dev` e `mix-filmes.pages.dev`. Fire TV: `src/core/cofre.ts` e `cofreCifra.ts` (o mesmo de Samsung/LG); a chave é gerada por `scripts/chaves.mjs` antes do build e não vai para o Git.
+
+## Loja Amazon
+Textos, capturas (1920x1080) e ícones para o Developer Console em `loja-amazon/` (ver `TEXTOS-AMAZON.md`). Os PNG originais das capturas ficam só no disco (`loja-amazon/capturas/`, fora do Git).
