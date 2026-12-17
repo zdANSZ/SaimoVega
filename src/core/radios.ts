@@ -11,6 +11,9 @@ export interface Radio {
   nome: string;
   url: string;
   logo: string;
+  /** Estilo e estado (sigla) da lista: nome|endereço|logo|estilo|uf. */
+  estilo?: string;
+  uf?: string;
 }
 
 let memoria: {em: number; base: string; radios: Radio[]} | null = null;
@@ -26,7 +29,7 @@ export async function radios(): Promise<Radio[]> {
         for (const linha of (await buscarTexto(`${base}radios.txt?t=${Date.now()}`)).split('\n')) {
           if (!linha.trim() || linha.startsWith('#')) continue;
           const p = linha.split('|');
-          if (p.length >= 2 && /^https?:\/\//.test(p[1].trim())) doSaimo.push({nome: p[0].trim(), url: p[1].trim(), logo: (p[2] || '').trim()});
+          if (p.length >= 2 && /^https?:\/\//.test(p[1].trim())) doSaimo.push({nome: p[0].trim(), url: p[1].trim(), logo: (p[2] || '').trim(), estilo: (p[3] || '').trim() || undefined, uf: (p[4] || '').trim() || undefined});
         }
         memoria = {em: Date.now(), base, radios: doSaimo};
       } catch {

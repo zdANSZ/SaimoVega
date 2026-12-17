@@ -1,10 +1,25 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {ActivityIndicator, BackHandler, FlatList, Image, Pressable, StyleSheet, Text, View} from 'react-native';
 import {useTVEventHandler} from '@amazon-devices/react-native-kepler';
 import {Player} from '../componentes/Player';
 import {Radio, radios} from '../core/radios';
 import {aoComando} from '../core/connect';
 import {cores, dp} from '../tema';
+
+const Chip = ({texto, ativo, aoEscolher}: {texto: string; ativo: boolean; aoEscolher: () => void}) => {
+  const [foco, setFoco] = useState(false);
+  return (
+    <Pressable
+      role="button"
+      aria-label={texto}
+      onFocus={() => setFoco(true)}
+      onBlur={() => setFoco(false)}
+      onPress={aoEscolher}
+      style={[estilos.chip, ativo && estilos.chipAtivo, foco && estilos.cartaoFoco]}>
+      <Text style={[estilos.chipTexto, (ativo || foco) && {color: cores.textoNoAcento}]}>{texto}</Text>
+    </Pressable>
+  );
+};
 
 const CartaoRadio = ({r, primeiro, aoEscolher}: {r: Radio; primeiro: boolean; aoEscolher: () => void}) => {
   const [foco, setFoco] = useState(false);
@@ -86,6 +101,15 @@ const Tocando = ({lista, inicio, aoSair}: {lista: Radio[]; inicio: number; aoSai
 export const RadiosTela = ({aoTelaCheia}: {aoTelaCheia: (cheia: boolean) => void}) => {
   const [lista, setLista] = useState<Radio[] | null>(null);
   const [tocando, setTocando] = useState<number | null>(null);
+  const [estilo, setEstilo] = useState<string | null>(null);
+  const [uf, setUf] = useState<string | null>(null);
+  const filtradas = useMemo(() => (lista ?? []).filter((r) => (!estilo || r.estilo === estilo) && (!uf || r.uf === uf)), [lista, estilo, uf]);
+  const estilosDaLista = useMemo(() => {
+    const n = new Map<string, number>();
+    (lista ?? []).forEach((r) => r.estilo && n.set(r.estilo, (n.get(r.estilo) ?? 0) + 1));
+    return [...n.entries()].sort((a, b) => (a[0] === 'Variadas' ? 1 : b[0] === 'Variadas' ? -1 : b[1] - a[1]));
+  }, [lista]);
+  const estados = useMemo(() => [...new Set((lista ?? []).flatMap((r) => (r.uf ? [r.uf] : [])))].sort(), [lista]);
   useEffect(() => {
     radios().then(setLista).catch(() => setLista([]));
   }, []);
@@ -97,7 +121,7 @@ export const RadiosTela = ({aoTelaCheia}: {aoTelaCheia: (cheia: boolean) => void
       </View>
     );
   }
-  if (tocando !== null) return <Tocando lista={lista} inicio={tocando} aoSair={() => setTocando(null)} />;
+  if (tocando !== null) return <Tocando lista={filtradas.length ? filtradas : lista} inicio={tocando} aoSair={() => setTocando(null)} />;
   if (!lista.length) {
     return (
       <View style={estilos.tela}>
@@ -109,8 +133,31 @@ export const RadiosTela = ({aoTelaCheia}: {aoTelaCheia: (cheia: boolean) => void
   return (
     <View style={estilos.tela}>
       <Text style={estilos.pagina}>RÁDIOS</Text>
+      {estilosDaLista.length > 0 && (
+        <FlatList
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          data={[['Todos os estilos', 0] as [string, number], ...estilosDaLista]}
+          keyExtractor={(e) => e[0]}
+          style={estilos.chips}
+          renderItem={({item}) => (
+            <Chip texto={item[1] ? `${item[0]} (${item[1]})` : item[0]} ativo={item[1] ? estilo === item[0] : !estilo} aoEscolher={() => setEstilo(item[1] && estilo !== item[0] ? item[0] : null)} />
+          )}
+        />
+      )}
+      {estados.length > 0 && (
+        <FlatList
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          data={['Brasil todo', ...estados]}
+          keyExtractor={(e) => e}
+          style={estilos.chips}
+          renderItem={({item, index}) => <Chip texto={item} ativo={index ? uf === item : !uf} aoEscolher={() => setUf(index && uf !== item ? item : null)} />}
+        />
+      )}
       <FlatList
-        data={lista}
+        key={`${estilo}-${uf}`}
+        data={filtradas}
         numColumns={6}
         keyExtractor={(r, i) => `${i}-${r.nome}`}
         contentContainerStyle={estilos.grade}
@@ -122,6 +169,10 @@ export const RadiosTela = ({aoTelaCheia}: {aoTelaCheia: (cheia: boolean) => void
 
 const estilos = StyleSheet.create({
   tela: {flex: 1},
+  chips: {flexGrow: 0, marginLeft: dp(44), marginTop: dp(6)},
+  chip: {marginRight: dp(8), paddingHorizontal: dp(16), paddingVertical: dp(6), borderRadius: dp(18), borderWidth: dp(3), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.1)'},
+  chipAtivo: {backgroundColor: cores.acento},
+  chipTexto: {color: cores.texto, fontSize: dp(15)},
   centro: {flex: 1, alignItems: 'center', justifyContent: 'center'},
   pagina: {marginLeft: dp(56), marginTop: dp(12), color: cores.acento, fontSize: dp(18), fontWeight: '500', letterSpacing: dp(2)},
   grade: {paddingLeft: dp(44), paddingTop: dp(10), paddingBottom: dp(80)},
