@@ -88,7 +88,7 @@ export const Favoritos = {
     const tinha = g.titulos.some((x) => mesmo(x, t));
     g.titulos = tinha
       ? g.titulos.filter((x) => !mesmo(x, t))
-      : [...g.titulos, {titulo: t.titulo, serie: t.serie, capa: t.capa, ano: t.ano, em: Date.now(), dados: {...t, temporadas: undefined}}];
+      : [...g.titulos, {titulo: t.titulo, serie: t.serie, capa: t.capa, ano: t.ano, em: Date.now(), dados: {...t, temporadas: undefined, fontes: t.saimo || t.addon ? [] : t.fontes}}];
     await gravar();
     return !tinha;
   },

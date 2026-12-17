@@ -118,3 +118,7 @@ Endereços de listas do Saimo que publicam a pasta cifrada são lidos cifrados (
 
 ## Loja Amazon
 Textos, capturas (1920x1080) e ícones para o Developer Console em `loja-amazon/` (ver `TEXTOS-AMAZON.md`). Os PNG originais das capturas ficam só no disco (`loja-amazon/capturas/`, fora do Git).
+
+## Favoritos e Continuar resistem à troca de fontes (17/12)
+
+- Favoritos e "Continue assistindo" reencontram o título no acervo de hoje (id do TMDB, depois nome normalizado): mudar fonte, letra ou grafia não quebra mais o atalho. Favorito de Saimo/addon não reaproveita mais as fontes guardadas.

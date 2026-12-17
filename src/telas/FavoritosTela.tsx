@@ -42,7 +42,8 @@ export const FavoritosTela = ({aoAbrirCanal, aoEscolher}: {aoAbrirCanal: (nome: 
 
   // Favorito que veio de outro aparelho (sem os dados): procura no acervo daqui.
   const abrir = async (f: TituloFavorito) => {
-    if (f.dados) return aoEscolher(f.dados);
+    // As fontes guardadas ao favoritar ficam velhas quando a fonte muda: do Saimo/addon, pede de novo ao abrir.
+    if (f.dados) return aoEscolher(f.dados.saimo || f.dados.addon ? {...f.dados, fontes: [], temporadas: undefined} : f.dados);
     const k = (t: Titulo) => t.serie === f.serie && t.titulo.toLowerCase() === f.titulo.toLowerCase();
     const achado = ListaVod.itens().find(k) || (await titulosDoSaimo().catch(() => [] as Titulo[])).find(k);
     if (achado) aoEscolher(achado);

@@ -21,6 +21,10 @@ const gavetaDe = (titulo: string) => {
   return /[A-Z]/.test(l) ? l : '#';
 };
 
+/** Nome sem acento, caixa, pontuação e ano: o mesmo título, mesmo com a grafia trocada nas fontes. */
+const nomeNormal = (s: string) =>
+  semAcento(s).toLowerCase().replace(/\s*\(\d{4}\)\s*$/, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
 function montarUrl(valor: string, lista: string[]): string {
   const item = valor.trim();
   if (/^https?:\/\//.test(item)) return item;
@@ -118,7 +122,10 @@ export async function fontesDoFilme(t: Titulo): Promise<string[]> {
     const linhas = texto.split('\n');
     // O título exato primeiro; "Anônimo" não pode pegar a linha de "Anônimo (2011)".
     const linha =
-      linhas.find((l) => l.split('\t')[0].trim() === t.titulo) ?? linhas.find((l) => l.split('\t')[0].trim().startsWith(`${t.titulo} (`));
+      linhas.find((l) => l.split('\t')[0].trim() === t.titulo) ??
+      linhas.find((l) => l.split('\t')[0].trim().startsWith(`${t.titulo} (`)) ??
+      // O favorito/continuar guarda o nome de quando foi salvo; se a grafia mudou nas fontes, acha pelo nome normalizado.
+      linhas.find((l) => nomeNormal(l.split('\t')[0]) === nomeNormal(t.titulo));
     if (!linha) return [];
     const versoes = linha
       .split('\t')
