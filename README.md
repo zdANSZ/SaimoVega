@@ -122,3 +122,6 @@ Textos, capturas (1920x1080) e ícones para o Developer Console em `loja-amazon/
 ## Favoritos e Continuar resistem à troca de fontes (17/12)
 
 - Favoritos e "Continue assistindo" reencontram o título no acervo de hoje (id do TMDB, depois nome normalizado): mudar fonte, letra ou grafia não quebra mais o atalho. Favorito de Saimo/addon não reaproveita mais as fontes guardadas.
+
+## Canais regionais (17/12)
+Modos Agrupar/Todos (Escolher mostra tudo). Ver SaimoPlayer/docs/canais-regionais.md.

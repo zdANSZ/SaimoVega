@@ -13,6 +13,7 @@ import {Addons} from '../core/addons';
 import type {AddonRecord} from '../compartilhado/addonProtocol';
 import {aoMudarConta, estadoConta} from '../core/conta';
 import {Enderecos} from '../core/enderecos';
+import {MODOS, Regionais, TITULOS, type Modo} from '../core/canaisRegionais';
 import {cores, dp} from '../tema';
 import {VERSAO} from '../versao';
 
@@ -71,6 +72,9 @@ export const Ajustes = () => {
   const [ultima, setUltima] = useState('adicionar');
   const [volta, setVolta] = useState(0);
   const devolverFoco = () => setVolta((v) => v + 1);
+  useEffect(() => {
+    Regionais.carregar().then(() => setVolta((v) => v + 1));
+  }, []);
   const recarregar = useCallback(() => {
     MinhasListas.listas().then((l) => setListas([...l]));
   }, []);
@@ -109,6 +113,17 @@ export const Ajustes = () => {
     );
   };
 
+  const escolherRegionais = () => {
+    const definir = (m: Modo) => {
+      Regionais.definirModo(m).then(() => setVolta((v) => v + 1));
+    };
+    Painel.mostrar(
+      'Canais regionais',
+      MODOS.map((m) => ({texto: TITULOS[m], detalhe: m === 'escolher' ? 'No Vega vale a lista inteira; marque as praças no celular ou no site' : undefined, acao: () => definir(m)})),
+      'Globo, SBT, Record e Band têm um canal por praça',
+    );
+  };
+
   return (
     <View style={estilos.tela}>
       <View style={estilos.coluna}>
@@ -142,6 +157,20 @@ export const Ajustes = () => {
             aoEscolher={() => {
               setUltima('connect');
               setConnectAberto(true);
+            }}
+          />
+          <Text style={estilos.secao}>CANAIS REGIONAIS</Text>
+          <LinhaPainel
+            key={`regionais-${volta}`}
+            primeiro={volta > 0 && ultima === 'regionais'}
+            item={{
+              texto: 'Canais regionais (Globo, SBT, Record e Band)',
+              detalhe: TITULOS[Regionais.modo()],
+              acao: () => escolherRegionais(),
+            }}
+            aoEscolher={() => {
+              setUltima('regionais');
+              escolherRegionais();
             }}
           />
           <Text style={estilos.secao}>MINHAS LISTAS</Text>

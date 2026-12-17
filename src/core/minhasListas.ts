@@ -24,6 +24,8 @@ export interface MinhaLista {
 
 export interface Fonte {
   url: string;
+  /** Nome da fonte (a praça de um canal regional agrupado). */
+  nome?: string;
   qualidade?: string;
   referer?: string;
   userAgent?: string;

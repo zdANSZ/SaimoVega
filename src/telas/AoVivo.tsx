@@ -5,6 +5,7 @@ import {Player} from '../componentes/Player';
 import {Degrade} from '../componentes/Degrade';
 import {Canal, MinhasListas} from '../core/minhasListas';
 import {canaisDoSaimo} from '../core/canaisSaimo';
+import {aplicarRegionais, Regionais} from '../core/canaisRegionais';
 import {Addons} from '../core/addons';
 import {Favoritos} from '../core/favoritos';
 import {aoComando} from '../core/connect';
@@ -116,7 +117,9 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
       Addons.ativos().catch(() => []),
       armazem.ler(CHAVE_LISTA),
       FonteDoCanal.carregar(),
-    ]).then(([saimo, minhas, doAddon, listas, addons, guardada]) => {
+      Regionais.carregar(),
+    ]).then(([saimoBruto, minhas, doAddon, listas, addons, guardada]) => {
+      const saimo = aplicarRegionais(saimoBruto);
       const usados = new Set(saimo.map((c) => c.nome));
       const extras = [...minhas, ...doAddon].map((c) => {
         const nome = usados.has(c.nome) ? `${c.nome} (${c.grupo})` : c.nome;
