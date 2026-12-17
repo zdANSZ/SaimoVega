@@ -18,7 +18,7 @@ const NAO_REGIONAL = new Set(['news', 'sports', 'sport', 'play', 'filmes', 'kids
 const ETIQUETAS = new Set(['hd', 'fhd', 'sd', '4k', 'uhd', 'h265', 'hevc']);
 const CHAVE = 'saimo_canais_regionais';
 
-let estado: {modo: Modo; escolhidos: string[]; perguntado: boolean} = {modo: 'agrupar', escolhidos: [], perguntado: false};
+let estado: {modo: Modo; escolhidos: string[]; perguntado: boolean; em: number} = {modo: 'agrupar', escolhidos: [], perguntado: false, em: 0};
 let carregado = false;
 
 export const Regionais = {
@@ -27,7 +27,7 @@ export const Regionais = {
     carregado = true;
     try {
       const g = JSON.parse((await armazem.ler(CHAVE)) || 'null');
-      if (g && MODOS.includes(g.modo)) estado = {modo: g.modo, escolhidos: Array.isArray(g.escolhidos) ? g.escolhidos : [], perguntado: !!g.perguntado};
+      if (g && MODOS.includes(g.modo)) estado = {modo: g.modo, escolhidos: Array.isArray(g.escolhidos) ? g.escolhidos : [], perguntado: !!g.perguntado, em: Number(g.em) || 0};
     } catch {
       // fica o padrão
     }
@@ -35,12 +35,21 @@ export const Regionais = {
   modo: () => estado.modo,
   escolhidos: () => estado.escolhidos,
   perguntado: () => estado.perguntado,
+  em: () => estado.em,
+  /** Ajuste que veio da conta: vale se for mais novo que o daqui. */
+  async aplicarDaConta(r: {modo?: string; escolhidos?: unknown; em?: unknown}): Promise<boolean> {
+    const em = Number(r.em) || 0;
+    if (em <= estado.em || !MODOS.includes(r.modo as Modo)) return false;
+    estado = {modo: r.modo as Modo, escolhidos: Array.isArray(r.escolhidos) ? (r.escolhidos as string[]) : [], perguntado: true, em};
+    await armazem.gravar(CHAVE, JSON.stringify(estado));
+    return true;
+  },
   async definirModo(m: Modo) {
-    estado = {...estado, modo: m, perguntado: true};
+    estado = {...estado, modo: m, perguntado: true, em: Date.now()};
     await armazem.gravar(CHAVE, JSON.stringify(estado));
   },
   async definirEscolhidos(l: string[]) {
-    estado = {...estado, escolhidos: l};
+    estado = {...estado, escolhidos: l, em: Date.now()};
     await armazem.gravar(CHAVE, JSON.stringify(estado));
   },
 };

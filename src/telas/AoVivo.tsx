@@ -6,6 +6,7 @@ import {Degrade} from '../componentes/Degrade';
 import {Canal, MinhasListas} from '../core/minhasListas';
 import {canaisDoSaimo} from '../core/canaisSaimo';
 import {aplicarRegionais, Regionais} from '../core/canaisRegionais';
+import {canaisEditados} from '../core/personalizado';
 import {Addons} from '../core/addons';
 import {Favoritos} from '../core/favoritos';
 import {aoComando} from '../core/connect';
@@ -118,7 +119,9 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
       armazem.ler(CHAVE_LISTA),
       FonteDoCanal.carregar(),
       Regionais.carregar(),
-    ]).then(([saimoBruto, minhas, doAddon, listas, addons, guardada]) => {
+      canaisEditados().catch(() => [] as Canal[]),
+    ]).then(([saimoBruto, minhasListas, doAddon, listas, addons, guardada, , , editados]) => {
+      const minhas = [...minhasListas, ...editados];
       const saimo = aplicarRegionais(saimoBruto);
       const usados = new Set(saimo.map((c) => c.nome));
       const extras = [...minhas, ...doAddon].map((c) => {

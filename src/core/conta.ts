@@ -5,6 +5,7 @@
  * listas do Saimo e Minhas listas (só as de link). Sem perfis nem favoritos
  * ainda: vai e vem pelo perfil principal.
  */
+import {aplicarPersonalizado, pacotePersonalizado} from './personalizado';
 import {armazem} from './armazem';
 import {Enderecos, normalizar} from './enderecos';
 import {MinhasListas} from './minhasListas';
@@ -196,6 +197,7 @@ async function montarPacote(): Promise<Obj> {
     listas,
     ...(Array.isArray(extras.addons) ? {addons: extras.addons} : {}),
     ...(Array.isArray(extras.addonsRemovidos) ? {addonsRemovidos: extras.addonsRemovidos} : {}),
+    ...(await pacotePersonalizado()),
   };
 }
 
@@ -236,6 +238,7 @@ async function aplicarPacote(p: Obj): Promise<void> {
   } else {
     await juntarNoPerfil(PRINCIPAL, p);
   }
+  await aplicarPersonalizado(p);
   // Addons que vieram de outro aparelho (mesma junção do site); sem manifesto, é buscado no endereço.
   if (Array.isArray(p.addons) || Array.isArray(p.addonsRemovidos)) {
     try {
