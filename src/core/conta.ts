@@ -6,6 +6,7 @@
  * ainda: vai e vem pelo perfil principal.
  */
 import {aplicarPersonalizado, pacotePersonalizado} from './personalizado';
+import {aplicarUso, pacoteDeUso} from './uso';
 import {armazem} from './armazem';
 import {Enderecos, normalizar} from './enderecos';
 import {MinhasListas} from './minhasListas';
@@ -198,6 +199,7 @@ async function montarPacote(): Promise<Obj> {
     ...(Array.isArray(extras.addons) ? {addons: extras.addons} : {}),
     ...(Array.isArray(extras.addonsRemovidos) ? {addonsRemovidos: extras.addonsRemovidos} : {}),
     ...(await pacotePersonalizado()),
+    uso: await pacoteDeUso(),
   };
 }
 
@@ -239,6 +241,7 @@ async function aplicarPacote(p: Obj): Promise<void> {
     await juntarNoPerfil(PRINCIPAL, p);
   }
   await aplicarPersonalizado(p);
+  await aplicarUso(p.uso);
   // Addons que vieram de outro aparelho (mesma junção do site); sem manifesto, é buscado no endereço.
   if (Array.isArray(p.addons) || Array.isArray(p.addonsRemovidos)) {
     try {

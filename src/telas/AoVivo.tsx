@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {noAr} from '../core/uso';
 import {BackHandler, FlatList, Image, Pressable, StyleSheet, Text, View} from 'react-native';
 import {TVFocusGuideView, useTVEventHandler} from '@amazon-devices/react-native-kepler';
 import {Player} from '../componentes/Player';
@@ -230,6 +231,10 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
   }, [lista, aoSair]);
 
   const canal = canais?.[indice];
+  useEffect(() => {
+    noAr(/adult|\+18|xxx/i.test(canal?.grupo || '') ? '' : canal?.nome || '', 'v');
+    return () => noAr('');
+  }, [canal]);
   const bruto = canal?.fontes[fonte]?.url ?? null;
   // Canal de addon: o vídeo é pedido ao addon agora (o link vence rápido).
   const [doAddon, setDoAddon] = useState<{para: string; url: string | null} | null>(null);

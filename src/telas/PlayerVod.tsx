@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {noAr} from '../core/uso';
 import {ActivityIndicator, BackHandler, Pressable, StyleSheet, Text, View} from 'react-native';
 import {useTVEventHandler} from '@amazon-devices/react-native-kepler';
 import {ControleDoPlayer, Player} from '../componentes/Player';
@@ -55,6 +56,10 @@ export const PlayerVod = ({pedido: inicial, aoSair}: {pedido: PedidoDeVideo; aoS
   const esperandoPulo = useRef<number | null>(null);
 
   const t = pedido.titulo;
+  useEffect(() => {
+    noAr(t.titulo, t.serie ? 's' : 'f');
+    return () => noAr('');
+  }, [t.titulo, t.serie]);
   const subtitulo = pedido.temporada ? `T${pedido.temporada}:E${pedido.episodio}${pedido.nomeEpisodio ? `  ·  ${pedido.nomeEpisodio}` : ''}` : '';
 
   const mostrarBarra = useCallback((fixa = false) => {

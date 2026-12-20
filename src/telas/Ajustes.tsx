@@ -16,6 +16,8 @@ import {Enderecos} from '../core/enderecos';
 import {MODOS, Regionais, TITULOS, type Modo} from '../core/canaisRegionais';
 import {cores, dp} from '../tema';
 import {VERSAO} from '../versao';
+import {verificarConexao} from '../core/verificarConexao';
+import {resumoDeUso} from '../core/uso';
 
 /**
  * Ajustes do TV Box (activity_ajustes.xml, versão de loja): o nome à
@@ -58,6 +60,10 @@ export const Ajustes = () => {
     );
   };
   const [conta, setConta] = useState(estadoConta());
+  const [uso, setUso] = useState<{plataformas: string; tipos: string; titulos: string[]}>({plataformas: '', tipos: '', titulos: []});
+  useEffect(() => {
+    resumoDeUso().then(setUso);
+  }, [conta]);
   useEffect(() => aoMudarConta(setConta), []);
   const [resumoSaimo, setResumoSaimo] = useState('');
   useEffect(() => {
@@ -113,6 +119,28 @@ export const Ajustes = () => {
     );
   };
 
+  const testarConexao = () => {
+    const fechar = {texto: 'Fechar', icone: 'close' as const, acao: () => undefined};
+    Painel.mostrar('Verificando a conexão…', [fechar], 'Aguarde cerca de um minuto', devolverFoco);
+    verificarConexao(() => undefined).then(({veredito, linhas}) =>
+      Painel.mostrar(
+        veredito,
+        [fechar],
+        linhas.map((l) => `${l.ok === null ? '–' : l.ok ? '✓' : '✗'} ${l.texto}`).join('\n'),
+        devolverFoco,
+      ),
+    );
+  };
+
+  const verMaisAssistidos = () => {
+    Painel.mostrar(
+      'O que você mais assistiu',
+      [{texto: 'Fechar', icone: 'close' as const, acao: () => undefined}],
+      uso.titulos.join('\n') || 'Ainda nada',
+      devolverFoco,
+    );
+  };
+
   const escolherRegionais = () => {
     const definir = (m: Modo) => {
       Regionais.definirModo(m).then(() => setVolta((v) => v + 1));
@@ -158,6 +186,16 @@ export const Ajustes = () => {
               setUltima('connect');
               setConnectAberto(true);
             }}
+          />
+          <LinhaPainel
+            key={`uso-${volta}`}
+            item={{texto: 'Horas em todas as plataformas', detalhe: uso.plataformas, acao: () => undefined}}
+            aoEscolher={() => undefined}
+          />
+          <LinhaPainel
+            key={`uso-tipos-${volta}`}
+            item={{texto: 'Filmes, séries e TV ao vivo', detalhe: uso.tipos, acao: () => verMaisAssistidos()}}
+            aoEscolher={() => verMaisAssistidos()}
           />
           <Text style={estilos.secao}>CANAIS REGIONAIS</Text>
           <LinhaPainel
@@ -221,6 +259,16 @@ export const Ajustes = () => {
             aoEscolher={() => {
               setUltima('addon-novo');
               setNovoAddon(true);
+            }}
+          />
+          <Text style={estilos.secao}>CONEXÃO</Text>
+          <LinhaPainel
+            key={`conexao-${volta}`}
+            primeiro={volta > 0 && ultima === 'conexao'}
+            item={{texto: 'Verificar conexão', detalhe: 'Internet, servidor, DNS, bloqueios e velocidade', acao: () => testarConexao()}}
+            aoEscolher={() => {
+              setUltima('conexao');
+              testarConexao();
             }}
           />
         </ScrollView>

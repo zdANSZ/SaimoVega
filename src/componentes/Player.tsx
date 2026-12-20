@@ -1,4 +1,5 @@
 /* global globalThis */
+import {somarUso} from '../core/uso';
 import React, {forwardRef, useEffect, useImperativeHandle, useRef} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {KeplerVideoSurfaceView, VideoPlayer} from '@amazon-devices/react-native-w3cmedia';
@@ -115,6 +116,10 @@ export const Player = forwardRef<ControleDoPlayer, Props>(({url, aoTocar, aoErro
     instalarPolyfills();
     const v = new VideoPlayer();
     video.current = v;
+    // Tempo assistido: a cada 30 s com o vídeo andando.
+    const contador = setInterval(() => {
+      if (v.paused === false && v.currentTime > 0) somarUso(30000).catch(() => undefined);
+    }, 30000);
     pronto.current = v.initialize().then(() => {
       v.autoplay = true;
       v.addEventListener('playing', () => {
@@ -146,6 +151,7 @@ export const Player = forwardRef<ControleDoPlayer, Props>(({url, aoTocar, aoErro
       });
     });
     return () => {
+      clearInterval(contador);
       const atual = hls.current;
       hls.current = null;
       video.current = null;
