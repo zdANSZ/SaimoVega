@@ -1,6 +1,6 @@
 {
   "name": "@amazon-devices/saimovega",
-  "version": "3.6.3",
+  "version": "3.8.0",
   "private": true,
   "files": [
     "dist"
