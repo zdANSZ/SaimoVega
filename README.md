@@ -140,3 +140,7 @@ A lista `radios.txt` agora vem como `nome|endereço|logo|estilo|uf`. A tela de r
 - Filmes e séries que começam com número ou símbolo voltam a ter fonte (`filmes-%23.txt`).
 - Busca só roda quando a digitação para e não refaz os nomes a cada letra; `marcas.txt` (5 MB) deixa de ser interpretado inteiro ao abrir um filme.
 - Setas: subir volta à aba atual do menu, e os Ajustes não perdem mais o foco ao abrir.
+
+## 3.8.1
+
+- "Verificar conexão" diz o que travou, por quê e como resolver.

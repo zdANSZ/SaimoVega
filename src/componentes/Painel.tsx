@@ -16,6 +16,8 @@ export interface ItemPainel {
   marcado?: boolean;
   /** Falso: o painel fica aberto depois da ação (ela abre outro, por exemplo). */
   fecha?: boolean;
+  /** Mostra o texto inteiro (relatórios). */
+  longo?: boolean;
   acao: () => void;
 }
 
@@ -56,11 +58,11 @@ export const LinhaPainel = ({item, primeiro, aoEscolher, destaque}: {item: ItemP
         </View>
       ) : null}
       <View style={estilos.itemTextos}>
-        <Text numberOfLines={2} style={[estilos.itemTexto, {color: cor}]}>
+        <Text numberOfLines={item.longo ? undefined : 2} style={[estilos.itemTexto, item.longo && estilos.itemTextoLongo, {color: cor}]}>
           {item.texto}
         </Text>
         {item.detalhe ? (
-          <Text numberOfLines={2} style={[estilos.itemDetalhe, foco && estilos.itemDetalheFoco]}>
+          <Text numberOfLines={item.longo ? undefined : 2} style={[estilos.itemDetalhe, foco && estilos.itemDetalheFoco]}>
             {item.detalhe}
           </Text>
         ) : null}
@@ -157,6 +159,7 @@ const estilos = StyleSheet.create({
   itemIcone: {marginRight: dp(14)},
   itemTextos: {flex: 1},
   itemTexto: {fontSize: dp(21), fontWeight: '500'},
+  itemTextoLongo: {fontSize: dp(18)},
   itemDetalhe: {fontSize: dp(16), color: '#a8b4c0', marginTop: dp(2)},
   itemDetalheFoco: {color: 'rgba(11,14,20,0.8)'},
   marca: {marginLeft: dp(12)},

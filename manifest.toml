@@ -3,7 +3,7 @@ schema-version = 1
 [package]
 title = "Saimo TV"
 icon = "@image/icone.png"
-version = "3.8.0"
+version = "3.8.1"
 # Floor so local builds pass vpt validate; pass an increasing --build-number for every Appstore upload.
 build-number = 5
 id = "br.com.saimo.vega"

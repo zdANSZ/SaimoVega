@@ -126,10 +126,23 @@ export const Ajustes = () => {
     const fechar = {texto: 'Fechar', icone: 'close' as const, acao: () => undefined};
     Painel.mostrar('Verificando a conexão…', [fechar], 'Aguarde cerca de um minuto', devolverFoco);
     verificarConexao(() => undefined).then(({veredito, linhas}) =>
+      // Cada linha do relatório é um item: o foco rola por todas, sem cortar texto.
       Painel.mostrar(
         veredito,
-        [fechar],
-        linhas.map((l) => `${l.ok === null ? '–' : l.ok ? '✓' : '✗'} ${l.texto}`).join('\n'),
+        [
+          ...linhas.map((l) => {
+            const [titulo, ...resto] = l.texto.split('\n');
+            return {
+              texto: `${l.ok === null ? '–' : l.ok ? '✓' : '✗'} ${titulo}`,
+              detalhe: resto.join('\n') || undefined,
+              longo: true,
+              fecha: false,
+              acao: () => undefined,
+            };
+          }),
+          fechar,
+        ],
+        undefined,
         devolverFoco,
       ),
     );

@@ -7,109 +7,140 @@ export interface LinhaConexao {
   texto: string;
 }
 
-async function pedir(url: string, ms: number, bases?: string[]): Promise<{status: number; ok: boolean; data?: number}> {
-  const ctrl = new AbortController();
-  const prazo = setTimeout(() => ctrl.abort(), ms);
+async function comLimite<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((ok, falha) => {
+    const t = setTimeout(() => falha(new Error('tempo')), ms);
+    p.then(
+      (v) => { clearTimeout(t); ok(v); },
+      (e) => { clearTimeout(t); falha(e); },
+    );
+  });
+}
+
+interface Causa { porque: string; resolver: string }
+const OUTRA_INTERNET = 'Reinicie o roteador e teste com a internet do celular. Se funcionar, desligue o filtro de sites do roteador e peça à operadora para liberar a Cloudflare.';
+
+/** O que travou, pelo código da resposta. */
+function causaDoCodigo(status: number): Causa {
+  if (status === 403 || status === 451) return { porque: `O acesso foi recusado (código ${status}): bloqueio da rede ou do servidor.`, resolver: 'Teste com outra internet.' };
+  if (status === 404) return { porque: 'Nada foi encontrado neste endereço (código 404).', resolver: 'Confira o endereço nos Ajustes das listas.' };
+  if (status === 429) return { porque: 'Saíram pedidos demais desta internet (código 429).', resolver: 'Espere alguns minutos e teste de novo.' };
+  if (status >= 500) return { porque: `O servidor está com defeito agora (código ${status}); não é a sua internet.`, resolver: 'Tente mais tarde.' };
+  return { porque: `O servidor respondeu com código ${status}.`, resolver: 'Tente mais tarde ou teste outra internet.' };
+}
+
+/** Sem resposta: aqui não vem o tipo do erro, só o tempo que levou e o que o 1.1.1.1 diz. */
+async function causaSemResposta(url: string, demorou: boolean): Promise<Causa> {
+  const host = url.split('/')[2] || '';
+  const existe = await nomeExiste(host);
+  if (existe === false) return { porque: 'O endereço não foi encontrado em nenhum DNS: está escrito errado ou saiu do ar.', resolver: 'Confira o endereço nos Ajustes das listas.' };
+  if (demorou) return { porque: 'O pedido sai e não volta: o roteador ou a operadora descarta a conexão, ou a internet está muito lenta.', resolver: OUTRA_INTERNET };
+  return {
+    porque: 'A conexão é derrubada antes da resposta: bloqueio de DNS, do roteador, da operadora ou de antivírus, ou data errada.',
+    resolver: 'Acerte a data e a hora, troque o DNS para 1.1.1.1 ou 8.8.8.8 e reinicie o roteador. ' + OUTRA_INTERNET,
+  };
+}
+
+/** true/false: o nome existe no 1.1.1.1; null: nem o 1.1.1.1 respondeu. */
+async function nomeExiste(host: string): Promise<boolean | null> {
   try {
-    const cifrado = bases ? await lerCifrado(url, bases) : null;
-    if (cifrado) {
-      return {status: cifrado.status, ok: cifrado.ok};
-    }
-    const r = await fetch(url, {signal: ctrl.signal});
-    const data = Date.parse(r.headers?.get('date') || '') || undefined;
-    return {status: r.status, ok: r.ok, data};
-  } finally {
-    clearTimeout(prazo);
-  }
+    const r = await comLimite(fetch(`https://1.1.1.1/dns-query?name=${host}&type=A`, { headers: { accept: 'application/dns-json' } }), 8000);
+    const j = await r.json();
+    return Array.isArray(j.Answer) && j.Answer.length > 0;
+  } catch { return null; }
+}
+
+async function alcanca(url: string, ms: number): Promise<{ ok: boolean; demorou: boolean }> {
+  const inicio = Date.now();
+  try {
+    await comLimite(fetch(url, { mode: 'no-cors' }), ms);
+    return { ok: true, demorou: false };
+  } catch { return { ok: false, demorou: Date.now() - inicio >= ms - 500 }; }
 }
 
 export async function verificarConexao(andamento: (texto: string) => void) {
-  const linhas: LinhaConexao[] = [];
-  let problemas = 0;
-  const ok = (texto: string) => linhas.push({ok: true, texto});
-  const falha = (texto: string) => {
-    problemas++;
-    linhas.push({ok: false, texto});
-  };
   await Enderecos.carregar();
+  const canais = Enderecos.canais;
+  const filmes = Enderecos.filmes;
+  const falhas: LinhaConexao[] = [];
+  const certos: LinhaConexao[] = [];
+  const ok = (texto: string) => certos.push({ ok: true, texto });
+  const aviso = (texto: string) => certos.push({ ok: null, texto });
+  const falha = (item: string, c: Causa) => falhas.push({ ok: false, texto: `${item}\nPor quê: ${c.porque}\nComo resolver: ${c.resolver}` });
 
   andamento('Testando a internet…');
-  let hora: number | undefined;
-  let internet = false;
+  let hora = 0;
   try {
-    const r = await pedir('http://cp.cloudflare.com/generate_204', 10000);
-    hora = r.data;
-    internet = r.status === 204;
-    if (internet) ok('Internet: funcionando');
-    else falha(`Internet: a rede intercepta os pedidos (portal, proxy ou bloqueio). Código ${r.status}`);
-  } catch {
-    falha('Internet: sem resposta. Confira o Wi-Fi e o roteador.');
-  }
+    const r = await comLimite(fetch(`https://cloudflare.com/cdn-cgi/trace?${Date.now()}`), 10000);
+    hora = Number((/^ts=(\d+)/m.exec(await r.text()) || [])[1] || 0) * 1000;
+  } catch { /* sem a hora: segue pelo teste simples */ }
+  const google = await alcanca('https://www.gstatic.com/generate_204', 10000);
+  const cloudflare = hora > 0 ? { ok: true, demorou: false } : await alcanca('https://cp.cloudflare.com/generate_204', 10000);
+  const temInternet = google.ok || cloudflare.ok;
+  if (!temInternet) falha('Internet', { porque: 'Nenhum site de teste respondeu: o aparelho está sem internet ou com a data muito errada.', resolver: 'Confira o Wi-Fi ou o cabo, a data e a hora, e reinicie o roteador e o aparelho.' });
+  else ok('Internet: funcionando');
+  if (temInternet && !cloudflare.ok) falha('Cloudflare (onde fica o Saimo)', await causaSemResposta('https://cp.cloudflare.com/generate_204', cloudflare.demorou));
+  let relogioErrado = false;
   if (hora) {
-    if (Math.abs(hora - Date.now()) > 5 * 60000) falha('Data e hora: o relógio do aparelho está errado.');
+    relogioErrado = Math.abs(hora - Date.now()) > 5 * 60000;
+    if (relogioErrado) falha('Data e hora', { porque: 'O relógio do aparelho está errado, e isso derruba a conexão segura.', resolver: 'Ligue data e hora automáticas nos ajustes do aparelho.' });
     else ok('Data e hora');
   }
 
   andamento('Testando o servidor do Saimo…');
-  let servidor = false;
-  try {
-    const r = await pedir('https://conta.saimo-tv.com.br/', 12000);
-    servidor = r.status < 500;
-    if (servidor) ok('Servidor do Saimo (login e sincronia)');
-    else falha(`Servidor do Saimo: respondeu com erro ${r.status}.`);
-  } catch {
-    falha('Servidor do Saimo: sem resposta. Pode ser bloqueio do provedor ou do roteador.');
-  }
+  const urlConta = 'https://conta.saimo-tv.com.br/';
+  const conta = await alcanca(urlConta, 12000);
+  if (conta.ok) ok('Servidor do Saimo (login e sincronia)');
+  else falha('Servidor do Saimo (login e sincronia)', await causaSemResposta(urlConta, conta.demorou));
 
-  for (const [nome, base, arquivo] of [
-    ['Lista de canais', Enderecos.canais, 'catalogo.txt'],
-    ['Lista de filmes e séries', Enderecos.filmes, 'indice.txt'],
-  ]) {
-    if (!base) {
-      linhas.push({ok: null, texto: `${nome}: não configurada`});
-      continue;
-    }
+  let listaBloqueada = false;
+  for (const [nome, base, arquivo] of [['Lista de canais', canais, 'catalogo.txt'], ['Lista de filmes e séries', filmes, 'indice.txt']]) {
+    if (!base) { aviso(`${nome}: não configurada`); continue; }
     andamento(`Testando: ${nome.toLowerCase()}…`);
     const raiz = base.endsWith('/') ? base : `${base}/`;
+    const inicio = Date.now();
     try {
-      let r = await pedir(raiz + arquivo, 15000, [raiz]);
-      if (!r.ok) r = await pedir(`${raiz}c/k`, 15000);
+      const pedirLista = async (url: string) => (await lerCifrado(url, [raiz])) ?? fetch(url);
+      let r = await comLimite(pedirLista(raiz + arquivo), 15000);
+      if (!r.ok) r = await comLimite(fetch(`${raiz}c/k`), 15000);
       if (r.ok) ok(nome);
-      else if (r.status === 404) falha(`${nome}: endereço errado.`);
-      else falha(`${nome}: o servidor respondeu com código ${r.status}.`);
-    } catch {
-      falha(`${nome}: sem resposta (endereço errado ou bloqueio na rede).`);
-    }
-  }
-
-  andamento('Testando o DNS…');
-  if (servidor) {
-    ok('DNS da rede');
-  } else if (internet) {
-    try {
-      const r = await fetch('https://1.1.1.1/dns-query?name=conta.saimo-tv.com.br&type=A', {headers: {accept: 'application/dns-json'}});
-      if ((await r.json()).Answer?.length) {
-        falha('DNS ou rede: o provedor ou o roteador está bloqueando. Use o DNS 1.1.1.1 ou 8.8.8.8.');
+      else {
+        if (r.status === 403 || r.status === 451) listaBloqueada = true;
+        falha(nome, causaDoCodigo(r.status));
       }
     } catch {
-      // sem o DoH não dá para separar DNS de bloqueio; a falha do servidor já aparece acima
+      listaBloqueada = true;
+      falha(nome, await causaSemResposta(raiz + arquivo, Date.now() - inicio >= 14500));
     }
   }
 
   andamento('Medindo a velocidade…');
+  const urlVelocidade = 'https://speed.cloudflare.com/__down?bytes=2000000';
+  const antes = Date.now();
   try {
-    const inicio = Date.now();
-    const r = await fetch('https://speed.cloudflare.com/__down?bytes=2000000');
-    const tamanho = (await r.text()).length;
-    const mbps = Math.round((tamanho * 8) / Math.max(1, Date.now() - inicio) / 100) / 10;
+    const r = await comLimite(fetch(urlVelocidade), 30000);
+    if (!r.ok) throw new Error('sem velocidade');
+    const bytes = (await comLimite(r.text(), 30000)).length;
+    const mbps = Math.round((bytes * 8) / Math.max(1, Date.now() - antes) / 100) / 10;
+    const melhorar = 'Chegue o aparelho mais perto do roteador ou use cabo, e pare downloads na rede.';
     if (mbps >= 8) ok(`Velocidade: ${mbps} Mbps`);
-    else if (mbps >= 3) falha(`Velocidade: ${mbps} Mbps. Vídeos em HD podem travar.`);
-    else falha(`Velocidade: ${mbps} Mbps. Os vídeos vão travar.`);
+    else if (mbps >= 3) falha(`Velocidade: ${mbps} Mbps`, { porque: 'A internet está lenta: vídeos em HD podem travar.', resolver: melhorar });
+    else falha(`Velocidade: ${mbps} Mbps`, { porque: 'A internet está muito lenta: os vídeos vão travar.', resolver: melhorar });
   } catch {
-    falha('Velocidade: não consegui medir');
+    falha('Velocidade', await causaSemResposta(urlVelocidade, Date.now() - antes >= 29500));
   }
 
-  const veredito =
-    problemas === 0 ? 'Tudo certo: o app pode ser usado 100%' : problemas === 1 ? '1 problema encontrado' : `${problemas} problemas encontrados`;
-  return {veredito, linhas};
+  const linhas: LinhaConexao[] = [];
+  if (falhas.length) {
+    const bloqueiaCloudflare = google.ok && (!cloudflare.ok || !conta.ok || listaBloqueada);
+    const d = !temInternet ? 'o aparelho está sem internet.'
+      : relogioErrado ? 'o relógio do aparelho está errado. Acerte a data e a hora primeiro.'
+      : bloqueiaCloudflare ? `a sua internet funciona, mas a rede está bloqueando a Cloudflare, onde ficam o Saimo e as listas. Por isso o YouTube abre e o Saimo não. ${OUTRA_INTERNET}`
+      : 'veja abaixo o que falhou e como resolver.';
+    linhas.push({ ok: null, texto: `DIAGNÓSTICO: ${d}` });
+  }
+  linhas.push(...falhas, ...certos);
+  const veredito = falhas.length === 0 ? 'Tudo certo: o app pode ser usado 100%'
+    : falhas.length === 1 ? '1 problema encontrado' : `${falhas.length} problemas encontrados`;
+  return { veredito, linhas };
 }
