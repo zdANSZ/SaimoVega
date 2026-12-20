@@ -133,3 +133,10 @@ A lista `radios.txt` agora vem como `nome|endereço|logo|estilo|uf`. A tela de r
 
 - **Verificar conexão** no fim dos Ajustes: internet, hora, servidor do Saimo, listas, DNS, proxy e velocidade, com relatório (contrato: SaimoPlayer `docs/verificar-conexao.md`).
 - **Estatísticas pela conta**: horas por plataforma, horas de filmes, séries e TV ao vivo, e o que mais foi assistido (contrato: SaimoPlayer `docs/tempo-assistido.md`). Vai dentro do pacote que já era sincronizado, sem pedido novo ao Cloudflare. Conteúdo adulto não entra na lista.
+
+## 3.8.0, correção (19/12/2026)
+
+- Ícone do app na tela inicial (`assets/image/icone.png`, 16:9, declarado no `manifest.toml`).
+- Filmes e séries que começam com número ou símbolo voltam a ter fonte (`filmes-%23.txt`).
+- Busca só roda quando a digitação para e não refaz os nomes a cada letra; `marcas.txt` (5 MB) deixa de ser interpretado inteiro ao abrir um filme.
+- Setas: subir volta à aba atual do menu, e os Ajustes não perdem mais o foco ao abrir.

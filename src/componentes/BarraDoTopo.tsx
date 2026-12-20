@@ -116,6 +116,7 @@ export const BarraDoTopo = ({aba, aoEscolher, relogio}: Props) => {
   const [focoPerfil, setFocoPerfil] = useState(false);
   return (
     <View style={estilos.barra}>
+      <TVFocusGuideView autoFocus style={estilos.abas}>
       <Pressable
         role="button"
         aria-label="Trocar de perfil"
@@ -125,7 +126,6 @@ export const BarraDoTopo = ({aba, aoEscolher, relogio}: Props) => {
         style={[estilos.perfil, focoPerfil && estilos.perfilFoco]}>
         <AvatarDoPerfil tamanho={dp(24)} />
       </Pressable>
-      <TVFocusGuideView autoFocus style={estilos.abas}>
         {ABAS.map((a) =>
           a.id === 'apoie' ? (
             <AbaApoie key={a.id} aoEscolher={() => aoEscolher('apoie')} />

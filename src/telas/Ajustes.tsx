@@ -78,8 +78,11 @@ export const Ajustes = () => {
   const [ultima, setUltima] = useState('adicionar');
   const [volta, setVolta] = useState(0);
   const devolverFoco = () => setVolta((v) => v + 1);
+  // Só redesenha: recriar as linhas (volta) logo ao abrir deixava o foco numa linha que
+  // não existia mais, e as setas paravam de entrar na lista.
+  const [, setRegionaisLidos] = useState(false);
   useEffect(() => {
-    Regionais.carregar().then(() => setVolta((v) => v + 1));
+    Regionais.carregar().then(() => setRegionaisLidos(true));
   }, []);
   const recarregar = useCallback(() => {
     MinhasListas.listas().then((l) => setListas([...l]));

@@ -11,6 +11,14 @@ import {cores, dp} from '../tema';
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+/** Os primeiros `limite` itens cujo nome tem o que foi digitado. */
+function achar<T>(itens: T[], nomes: string[] | null, q: string, limite: number): T[] {
+  const saida: T[] = [];
+  if (!nomes) return saida;
+  for (let i = 0; i < itens.length && saida.length < limite; i++) if (nomes[i]?.includes(q)) saida.push(itens[i]);
+  return saida;
+}
+
 const CartaoCanal = ({c, aoEscolher}: {c: Canal; aoEscolher: () => void}) => {
   const [foco, setFoco] = useState(false);
   return (
@@ -59,16 +67,24 @@ export const BuscaTela = ({aoAbrirCanal, aoEscolher}: {aoAbrirCanal: (nome: stri
     [],
   );
 
-  const q = semAcento(texto.trim());
-  const achadosCanais = useMemo(() => (q.length < 2 ? [] : canais.filter((c) => semAcento(c.nome).includes(q)).slice(0, 40)), [q, canais]);
-  const achadosTitulos = useMemo(() => (q.length < 2 ? [] : titulos.filter((t) => semAcento(t.titulo).includes(q)).slice(0, 80)), [q, titulos]);
+  // A busca só roda quando a digitação para: a cada letra, o teclado travava.
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    const espera = setTimeout(() => setQ(semAcento(texto.trim())), 450);
+    return () => clearTimeout(espera);
+  }, [texto]);
+  // Os nomes sem acento são feitos uma vez, na primeira busca: são dezenas de milhares.
+  const nomesCanais = useMemo(() => (q.length < 2 ? null : canais.map((c) => semAcento(c.nome))), [q.length < 2, canais]);
+  const nomesTitulos = useMemo(() => (q.length < 2 ? null : titulos.map((t) => semAcento(t.titulo))), [q.length < 2, titulos]);
+  const achadosCanais = useMemo(() => achar(canais, nomesCanais, q, 40), [q, canais, nomesCanais]);
+  const achadosTitulos = useMemo(() => achar(titulos, nomesTitulos, q, 80), [q, titulos, nomesTitulos]);
 
   return (
     <ScrollView style={estilos.tela} contentContainerStyle={estilos.conteudo}>
       <View style={estilos.campo}>
         <Campo rotulo="Buscar canais, filmes e séries" placeholder="Digite o nome" value={texto} onChangeText={setTexto} hasTVPreferredFocus />
       </View>
-      {q.length < 2 ? (
+      {texto.trim().length < 2 ? (
         <Text style={estilos.dica}>Digite ao menos 2 letras. Pelo celular (Saimo Connect), use "Escrever".</Text>
       ) : !achadosCanais.length && !achadosTitulos.length ? (
         <Text style={estilos.dica}>Nada encontrado para "{texto.trim()}".</Text>

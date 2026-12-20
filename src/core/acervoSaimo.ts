@@ -10,15 +10,16 @@ import {Enderecos} from './enderecos';
 import {buscarTexto} from './rede';
 import type {Temporada, Titulo} from './listaVod';
 
-const VALIDADE = 5 * 60 * 1000;
+const VALIDADE = 30 * 60 * 1000;
 let fichasCache: {em: number; base: string; itens: Titulo[]} | null = null;
 let bases: {base: string; lista: string[]} | null = null;
-let marcas: Map<string, string> | null = null;
+let marcas: string | null = null;
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 const gavetaDe = (titulo: string) => {
   const l = semAcento(titulo).charAt(0).toUpperCase();
-  return /[A-Z]/.test(l) ? l : '#';
+  // '#' (números e símbolos) vai codificado: cru, o endereço acabava em "filmes-" (404).
+  return /[A-Z]/.test(l) ? l : '%23';
 };
 
 /** Nome sem acento, caixa, pontuação e ano: o mesmo título, mesmo com a grafia trocada nas fontes. */
@@ -55,21 +56,24 @@ async function lerBases(endereco: string): Promise<string[]> {
   return lista;
 }
 
-async function lerMarcas(endereco: string, lista: string[]): Promise<Map<string, string>> {
-  if (marcas) return marcas;
-  const mapa = new Map<string, string>();
+async function lerMarcas(endereco: string): Promise<string> {
+  if (marcas !== null) return marcas;
   try {
-    for (const linha of (await buscarTexto(`${endereco}marcas.txt`)).split('\n')) {
-      const [chave, q] = linha.split('\t');
-      if (!chave || !q) continue;
-      const u = montarUrl(chave, lista);
-      if (u) mapa.set(u, q.trim().toLowerCase());
-    }
+    marcas = `\n${await buscarTexto(`${endereco}marcas.txt`)}`;
   } catch {
-    // sem marcas: a ordem do catálogo
+    marcas = ''; // sem marcas: a ordem do catálogo
   }
-  marcas = mapa;
-  return mapa;
+  return marcas;
+}
+
+/** A qualidade de uma fonte, pela chave como está no arquivo. Sem montar um mapa do arquivo inteiro:
+ * são mais de cem mil linhas, e o Fire TV ficava parado ao abrir o primeiro filme. */
+function marcaDe(texto: string, chave: string): string | undefined {
+  const i = texto.indexOf(`\n${chave}\t`);
+  if (i < 0) return undefined;
+  const ini = i + chave.length + 2;
+  const fim = texto.indexOf('\n', ini);
+  return texto.slice(ini, fim < 0 ? undefined : fim).trim().toLowerCase();
 }
 
 /** Os títulos do acervo do Saimo (vazio sem endereço de filmes). */
@@ -118,7 +122,7 @@ export async function fontesDoFilme(t: Titulo): Promise<string[]> {
   const lista = await lerBases(endereco);
   try {
     const texto = await buscarTexto(`${endereco}filmes-${gavetaDe(t.titulo)}.txt?t=${Date.now()}`);
-    const q = await lerMarcas(endereco, lista);
+    const q = await lerMarcas(endereco);
     const linhas = texto.split('\n');
     // O título exato primeiro; "Anônimo" não pode pegar a linha de "Anônimo (2011)".
     const linha =
@@ -139,9 +143,9 @@ export async function fontesDoFilme(t: Titulo): Promise<string[]> {
         ...campo
           .slice(campo.indexOf('=') + 1)
           .split(',')
-          .map((u) => montarUrl(u, lista))
-          .filter(Boolean)
-          .map((url, i) => ({url, i, pos: posicao(q.get(url))}))
+          .map((u) => ({url: montarUrl(u, lista), q: marcaDe(q, u.trim())}))
+          .filter((x) => x.url)
+          .map((x, i) => ({url: x.url, i, pos: posicao(x.q)}))
           .sort((a, b) => a.pos - b.pos || a.i - b.i)
           .map((x) => x.url),
       );
