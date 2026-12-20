@@ -1,7 +1,11 @@
+import {folha} from '../tema_saimo/folha';
+import {iconeDoTema, Temas, textoDoTema} from '../tema_saimo/loja';
+import {estourarEm, Acumulo} from '../tema_saimo/Efeitos';
 import React, {useEffect, useRef, useState} from 'react';
-import {Animated, Easing, Pressable, StyleSheet, Text, View} from 'react-native';
+import {Animated, Easing, Image, Pressable, Text, View} from 'react-native';
 import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
 import {Icone, NomeIcone} from './Icone';
+import ICONES from '../icones.json';
 import {cores, dp} from '../tema';
 import {LOJA} from '../versao';
 import {AvatarDoPerfil} from '../telas/PerfisTela';
@@ -32,9 +36,33 @@ export const ABAS: ItemAba[] = ([] as ItemAba[]).concat([
   {id: 'ajustes', rotulo: 'Ajustes', icone: 'settings', soIcone: true},
 ]).filter((a) => !LOJA || (a.id !== 'apoie' && a.id !== 'eventos'));
 
-const ESCURO = '#0b0e14';
+
+/** O nome da aba no formato dos temas. */
+const SECAO: Partial<Record<Aba, string>> = {buscar: 'busca', aovivo: 'aoVivo', ondemand: 'filmes'};
+const secaoDe = (id: Aba) => SECAO[id] ?? id;
+
+/** "material:nome" do tema, quando o app tem o desenho com esse nome. */
+function materialDoTema(chave: string): NomeIcone | undefined {
+  const v = Temas.atual?.tema.icones?.mapa?.[chave];
+  const nome = (typeof v === 'string' ? v : v?.material)?.replace('material:', '');
+  return nome && nome in ICONES ? (nome as NomeIcone) : undefined;
+}
+
+/** As abas como o tema quer: sem as escondidas, na ordem dele. */
+function abasDoTema(): ItemAba[] {
+  const menu = Temas.atual?.tema.layout?.menu;
+  const lugar = (a: ItemAba, i: number) => {
+    const n = menu?.ordem?.indexOf(secaoDe(a.id)) ?? -1;
+    return n < 0 ? 100 + i : n;
+  };
+  return ABAS.map((a, i) => ({a, n: lugar(a, i)}))
+    .filter((x) => x.a.id === 'ajustes' || !menu?.ocultar?.includes(secaoDe(x.a.id)))
+    .sort((x, y) => x.n - y.n)
+    .map((x) => x.a);
+}
 
 const AbaDoMenu = ({
+  chave,
   rotulo,
   icone,
   soIcone,
@@ -42,6 +70,7 @@ const AbaDoMenu = ({
   focoInicial,
   aoEscolher,
 }: {
+  chave: string;
   rotulo: string;
   icone: NomeIcone;
   soIcone?: boolean;
@@ -50,18 +79,34 @@ const AbaDoMenu = ({
   aoEscolher: () => void;
 }) => {
   const [foco, setFoco] = useState(false);
-  const cor = foco ? ESCURO : cores.texto;
+  const cor = foco ? cores.fundo : cores.texto;
+  const meu = useRef<View>(null);
+  const figura = iconeDoTema(chave);
+  const lado = soIcone ? dp(21) : dp(17);
   return (
     <Pressable
+      ref={meu}
       role="button"
       aria-label={rotulo}
       hasTVPreferredFocus={focoInicial}
       onFocus={() => setFoco(true)}
       onBlur={() => setFoco(false)}
-      onPress={aoEscolher}
+      onPress={() => {
+        estourarEm(meu.current);
+        aoEscolher();
+      }}
       style={[estilos.aba, atual && estilos.abaAtual, foco && estilos.abaFoco]}>
-      <Icone nome={icone} tamanho={soIcone ? dp(21) : dp(17)} cor={cor} />
-      {soIcone ? null : <Text style={[estilos.abaTexto, {color: cor}]}>{rotulo}</Text>}
+      <Acumulo em="menu" />
+      {figura ? (
+        // O Vega não pinta imagem da rede (tintColor some com ela): vai como veio,
+        // num disco escuro quando o foco deixa o fundo claro.
+        <View style={[{width: lado, height: lado, borderRadius: lado}, foco && {backgroundColor: cores.fundo}]}>
+          <Image source={{uri: figura}} style={{width: lado, height: lado}} />
+        </View>
+      ) : (
+        <Icone nome={materialDoTema(chave) ?? icone} tamanho={lado} cor={cor} />
+      )}
+      {soIcone ? null : <Text style={[estilos.abaTexto, {color: cor}]}>{textoDoTema(chave, rotulo)}</Text>}
     </Pressable>
   );
 };
@@ -88,7 +133,7 @@ const AbaApoie = ({aoEscolher}: {aoEscolher: () => void}) => {
     inputRange: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
     outputRange: [1, 1.05, 1, 0.95, 1, 1.05, 1, 0.95, 1, 1.05, 1],
   });
-  const cor = foco ? ESCURO : cores.texto;
+  const cor = foco ? cores.fundo : cores.texto;
   return (
     <Pressable
       role="button"
@@ -126,12 +171,13 @@ export const BarraDoTopo = ({aba, aoEscolher, relogio}: Props) => {
         style={[estilos.perfil, focoPerfil && estilos.perfilFoco]}>
         <AvatarDoPerfil tamanho={dp(24)} />
       </Pressable>
-        {ABAS.map((a) =>
+        {abasDoTema().map((a) =>
           a.id === 'apoie' ? (
             <AbaApoie key={a.id} aoEscolher={() => aoEscolher('apoie')} />
           ) : (
             <AbaDoMenu
               key={a.id}
+              chave={`menu.${secaoDe(a.id)}`}
               rotulo={a.rotulo}
               icone={a.icone}
               soIcone={a.soIcone}
@@ -147,7 +193,7 @@ export const BarraDoTopo = ({aba, aoEscolher, relogio}: Props) => {
   );
 };
 
-const estilos = StyleSheet.create({
+const estilos = folha({
   barra: {
     flexDirection: 'row',
     alignItems: 'center',

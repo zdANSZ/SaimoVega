@@ -420,7 +420,7 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
 const estilos = StyleSheet.create({
   tela: {flex: 1, backgroundColor: '#000'},
   centro: {alignItems: 'center', justifyContent: 'center'},
-  vazio: {color: cores.texto, fontSize: dp(24)},
+  vazio: {color: '#ffffff', fontSize: dp(24)},
   banner: {
     position: 'absolute',
     left: 0,
@@ -443,11 +443,11 @@ const estilos = StyleSheet.create({
   },
   bannerTopo: {flexDirection: 'row', alignItems: 'center'},
   bannerNumero: {color: cores.acento, fontSize: dp(26), fontWeight: '500', marginRight: dp(14)},
-  bannerNome: {color: cores.texto, fontSize: dp(28), fontWeight: '500', flex: 1},
-  bannerPrograma: {color: cores.texto, fontSize: dp(21), marginTop: dp(8)},
+  bannerNome: {color: '#ffffff', fontSize: dp(28), fontWeight: '500', flex: 1},
+  bannerPrograma: {color: '#ffffff', fontSize: dp(21), marginTop: dp(8)},
   bannerFonte: {color: 'rgba(255,255,255,0.4)', fontSize: dp(15), marginTop: dp(6)},
   avisoCaixa: {position: 'absolute', top: dp(40), alignSelf: 'center', backgroundColor: 'rgba(11,14,20,0.92)', borderRadius: dp(14), paddingHorizontal: dp(24), paddingVertical: dp(14)},
-  aviso: {color: cores.texto, fontSize: dp(20)},
+  aviso: {color: '#ffffff', fontSize: dp(20)},
   lista: {position: 'absolute', left: 0, top: 0, bottom: 0, width: dp(430)},
   listaCabeca: {
     flexDirection: 'row',
@@ -458,7 +458,7 @@ const estilos = StyleSheet.create({
     paddingHorizontal: dp(16),
     paddingVertical: dp(12),
   },
-  listaTitulo: {color: cores.texto, fontSize: dp(26), fontWeight: '500', flex: 1},
+  listaTitulo: {color: '#ffffff', fontSize: dp(26), fontWeight: '500', flex: 1},
   listaTeclado: {color: cores.acento, fontSize: dp(18), fontWeight: '500', marginRight: dp(12)},
   listaConta: {color: '#a8b4c0', fontSize: dp(17)},
   listaCanais: {flex: 1},
@@ -496,7 +496,7 @@ const estilos = StyleSheet.create({
   logo: {width: '100%', height: '100%'},
   textos: {flex: 1},
   secao: {color: cores.acento, fontSize: dp(13), fontWeight: '500', letterSpacing: dp(1), marginBottom: dp(4)},
-  nome: {color: cores.texto, fontSize: dp(21), fontWeight: '500'},
+  nome: {color: '#ffffff', fontSize: dp(21), fontWeight: '500'},
   programa: {color: '#a8b4c0', fontSize: dp(16), marginTop: dp(3)},
   legenda: {color: 'rgba(255,255,255,0.4)', fontSize: dp(15), paddingLeft: dp(30), paddingTop: dp(10), paddingRight: dp(30), paddingBottom: dp(26)},
 });

@@ -144,3 +144,12 @@ A lista `radios.txt` agora vem como `nome|endereço|logo|estilo|uf`. A tela de r
 ## 3.8.1
 
 - "Verificar conexão" diz o que travou, por quê e como resolver.
+
+## Catálogo grande sem travar
+
+O watchdog do Vega fecha o app se a thread do JS ficar uns 10 s ocupada. Regra: laço no catálogo vai por `src/core/lotes.ts` (`emLotes`, `objetosEmLotes`), filmes e séries das listas ficam no disco um por linha, e avisos repetidos viram uma recarga só (On Demand). Testes em `test/lotes.spec.ts` e `test/listaVod.spec.ts`.
+
+## Temas (`.saimo`)
+
+Ajustes › Aparência › Temas. O Vega pede ao servidor da conta o tema já resolvido (`/v1/temas/:id/aparelho?app=vega`): cores (`tema_saimo/folha.ts` no lugar do `StyleSheet.create`), fundo, menu (ordem, esconder, textos, ícones), efeitos de fundo, passante, estouro ao escolher e neve nos cartões. Nada por cima de vídeo. Limite de 45 partículas por efeito. Sem vídeo de fundo, sons e fontes do tema.
+

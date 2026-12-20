@@ -1,5 +1,6 @@
+import {folha} from '../tema_saimo/folha';
 import React, {useEffect, useState} from 'react';
-import {FlatList, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {FlatList, Pressable, ScrollView, Text, View} from 'react-native';
 import {Capa, LARGURA_CAPA} from '../componentes/Capa';
 import {Favoritos, TituloFavorito} from '../core/favoritos';
 import {ListaVod, Titulo} from '../core/listaVod';
@@ -93,7 +94,7 @@ export const FavoritosTela = ({aoAbrirCanal, aoEscolher}: {aoAbrirCanal: (nome: 
   );
 };
 
-const estilos = StyleSheet.create({
+const estilos = folha({
   tela: {flex: 1},
   conteudo: {paddingLeft: dp(30), paddingBottom: dp(80)},
   pagina: {marginLeft: dp(26), marginTop: dp(12), color: cores.acento, fontSize: dp(18), fontWeight: '500', letterSpacing: dp(2)},

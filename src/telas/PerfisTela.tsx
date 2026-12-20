@@ -1,3 +1,4 @@
+import {folha} from '../tema_saimo/folha';
 import React, {useEffect, useState} from 'react';
 import {BackHandler, Image, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
@@ -155,7 +156,7 @@ export const AvatarDoPerfil = ({tamanho}: {tamanho: number}) => {
   return <Avatar avatar={p.avatar} nome={p.nome} tamanho={tamanho} />;
 };
 
-const estilos = StyleSheet.create({
+const estilos = folha({
   tela: {flex: 1, alignItems: 'center', paddingTop: dp(50)},
   pergunta: {color: cores.texto, fontSize: dp(36), fontWeight: '700'},
   sub: {color: 'rgba(255,255,255,0.62)', fontSize: dp(16), marginTop: dp(8)},

@@ -1,3 +1,4 @@
+import {folha} from '../tema_saimo/folha';
 import React, {memo, useCallback, useEffect, useRef, useState} from 'react';
 import {ActivityIndicator, FlatList, Image, StyleSheet, Text, View} from 'react-native';
 import {Capa, LARGURA_CAPA} from '../componentes/Capa';
@@ -8,6 +9,7 @@ import {titulosDoSaimo} from '../core/acervoSaimo';
 import {fileirasDeAddons} from '../core/vodAddons';
 import {Addons} from '../core/addons';
 import {Enderecos} from '../core/enderecos';
+import {emLotes, folga} from '../core/lotes';
 import {Marca, Progresso} from '../core/progresso';
 import {cores, dp} from '../tema';
 
@@ -119,13 +121,13 @@ const LinhaDeCapas = memo(({fileira, linha, aoEscolher}: {fileira: Fileira; linh
 });
 
 /** Fileiras do acervo do Saimo: filmes e séries por gênero, os gêneros com mais títulos primeiro. */
-function fileirasDoSaimo(titulos: Titulo[]): Fileira[] {
+async function fileirasDoSaimo(titulos: Titulo[]): Promise<Fileira[]> {
   const porGenero = new Map<string, Titulo[]>();
-  for (const t of titulos) {
+  await emLotes(titulos, (t) => {
     const chave = `${t.serie ? 'Séries' : 'Filmes'} · ${t.grupo}`;
     if (!porGenero.has(chave)) porGenero.set(chave, []);
     porGenero.get(chave)!.push(t);
-  }
+  });
   return [...porGenero.entries()]
     .filter(([, l]) => l.length >= 4)
     .sort((a, b) => b[1].length - a[1].length)
@@ -139,19 +141,21 @@ async function montar(): Promise<Fileira[]> {
   const doSaimo = await titulosDoSaimo().catch(() => [] as Titulo[]);
   const marcas = await Progresso.continuar();
   if (marcas.length) {
-    const todos = [...doSaimo, ...ListaVod.itens()];
+    const chave = (nome: string, serie: boolean) => `${String(nome ?? '').toLowerCase()}|${serie}`;
+    const procurados = new Set(marcas.map((m) => chave(m.titulo, m.serie)));
     const porNome = new Map<string, Titulo>();
-    for (const t of todos) {
-      const k = `${t.titulo.toLowerCase()}|${t.serie}`;
-      if (!porNome.has(k)) porNome.set(k, t);
-    }
+    await emLotes(doSaimo.concat(ListaVod.itens()), (t) => {
+      const k = chave(t.titulo, t.serie);
+      if (procurados.has(k) && !porNome.has(k)) porNome.set(k, t);
+    });
     const itens = marcas
-      .map((m) => ({titulo: porNome.get(`${m.titulo.toLowerCase()}|${m.serie}`)!, marca: m}))
+      .map((m) => ({titulo: porNome.get(chave(m.titulo, m.serie))!, marca: m}))
       .filter((x) => x.titulo)
       .slice(0, 30);
     if (itens.length) saida.push({nome: 'Continuar assistindo', itens});
   }
-  saida.push(...fileirasDoSaimo(doSaimo));
+  saida.push(...(await fileirasDoSaimo(doSaimo)));
+  await folga();
   for (const f of await fileirasDeAddons()) saida.push({nome: f.nome, itens: f.itens.slice(0, POR_FILEIRA).map((titulo) => ({titulo}))});
   for (const c of cats) saida.push({nome: c.titulo, itens: c.itens.slice(0, POR_FILEIRA).map((titulo) => ({titulo}))});
   return saida;
@@ -171,20 +175,33 @@ export const OnDemand = ({aoEscolher}: {aoEscolher: (e: Escolha) => void}) => {
 
   useEffect(() => {
     let vivo = true;
+    // Vários avisos juntos viram uma recarga só, e nunca duas ao mesmo tempo.
+    let espera: ReturnType<typeof setTimeout> | null = null;
+    let rodando = false;
+    const agendar = () => {
+      if (espera) clearTimeout(espera);
+      espera = setTimeout(() => {
+        if (!vivo) return;
+        if (rodando) return agendar();
+        rodando = true;
+        recarregar()
+          .catch((e) => console.warn('On Demand', String(e)))
+          .finally(() => {
+            rodando = false;
+          });
+      }, 400);
+    };
     // O que já está guardado aparece logo; as contas velhas se atualizam depois.
     const carga = ListaVod.carregar();
-    (async () => {
-      await new Promise<void>((ok) => setTimeout(() => ok(), 0));
-      await recarregar();
-      await carga;
-      if (vivo) await recarregar();
-    })();
-    const a = ListaVod.aoMudar(() => vivo && recarregar());
-    const c = Enderecos.aoMudar(() => vivo && recarregar());
-    const d = Addons.aoMudar(() => vivo && recarregar());
-    const b = Progresso.aoMudar(() => vivo && recarregar());
+    agendar();
+    carga.then(agendar).catch(() => {});
+    const a = ListaVod.aoMudar(agendar);
+    const c = Enderecos.aoMudar(agendar);
+    const d = Addons.aoMudar(agendar);
+    const b = Progresso.aoMudar(agendar);
     return () => {
       vivo = false;
+      if (espera) clearTimeout(espera);
       a();
       b();
       c();
@@ -240,7 +257,7 @@ export const OnDemand = ({aoEscolher}: {aoEscolher: (e: Escolha) => void}) => {
   );
 };
 
-const estilos = StyleSheet.create({
+const estilos = folha({
   tela: {flex: 1},
   centro: {flex: 1, alignItems: 'center', justifyContent: 'center'},
   fundoGrupo: {position: 'absolute', left: 0, right: 0, top: 0, bottom: 0},

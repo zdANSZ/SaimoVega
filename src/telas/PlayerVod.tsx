@@ -331,7 +331,7 @@ export const PlayerVod = ({pedido: inicial, aoSair}: {pedido: PedidoDeVideo; aoS
               </Text>
             ) : null}
             <View style={estilos.linhaTempo}>
-              <Icone nome={pausado ? 'play' : 'pause'} tamanho={dp(26)} cor={cores.texto} />
+              <Icone nome={pausado ? 'play' : 'pause'} tamanho={dp(26)} cor={'#ffffff'} />
               <Text style={estilos.tempo}>{tempo(mostrado)}</Text>
               <View style={estilos.trilho}>
                 <View style={[estilos.progresso, {width: `${fracao * 100}%`}]} />
@@ -351,18 +351,18 @@ const estilos = StyleSheet.create({
   tela: {flex: 1, backgroundColor: '#000'},
   centro: {...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center'},
   erro: {width: dp(440), padding: dp(26), borderRadius: dp(16), backgroundColor: '#0b0e14f4', borderTopWidth: dp(3), borderTopColor: '#e11d48'},
-  erroTitulo: {color: cores.texto, fontSize: dp(22), fontWeight: '500', textAlign: 'center'},
-  erroTexto: {marginTop: dp(10), color: cores.texto, fontSize: dp(16), lineHeight: dp(22), textAlign: 'center'},
+  erroTitulo: {color: '#ffffff', fontSize: dp(22), fontWeight: '500', textAlign: 'center'},
+  erroTexto: {marginTop: dp(10), color: '#ffffff', fontSize: dp(16), lineHeight: dp(22), textAlign: 'center'},
   erroDica: {marginTop: dp(14), color: '#94a3b8', fontSize: dp(14), textAlign: 'center'},
   barraGrupo: {position: 'absolute', left: 0, right: 0, bottom: 0, height: dp(190)},
   barraConteudo: {position: 'absolute', left: dp(48), right: dp(48), bottom: dp(26)},
-  titulo: {color: cores.texto, fontSize: dp(26), fontWeight: '500'},
+  titulo: {color: '#ffffff', fontSize: dp(26), fontWeight: '500'},
   subtitulo: {marginTop: dp(2), color: cores.acento, fontSize: dp(16)},
   linhaTempo: {flexDirection: 'row', alignItems: 'center', marginTop: dp(14)},
-  tempo: {width: dp(86), color: cores.texto, fontSize: dp(15), textAlign: 'center'},
+  tempo: {width: dp(86), color: '#ffffff', fontSize: dp(15), textAlign: 'center'},
   trilho: {flex: 1, height: dp(5), borderRadius: dp(3), backgroundColor: 'rgba(255,255,255,0.3)'},
   progresso: {height: dp(5), borderRadius: dp(3), backgroundColor: cores.acento},
-  cabeca: {position: 'absolute', top: -dp(5), width: dp(14), height: dp(14), marginLeft: -dp(7), borderRadius: dp(7), backgroundColor: cores.texto},
+  cabeca: {position: 'absolute', top: -dp(5), width: dp(14), height: dp(14), marginLeft: -dp(7), borderRadius: dp(7), backgroundColor: '#ffffff'},
   cabecaAlvo: {backgroundColor: cores.acento, transform: [{scale: 1.3}]},
   dica: {marginTop: dp(10), color: 'rgba(255,255,255,0.6)', fontSize: dp(13)},
 });

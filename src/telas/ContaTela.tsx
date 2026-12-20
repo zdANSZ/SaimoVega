@@ -1,3 +1,4 @@
+import {folha} from '../tema_saimo/folha';
 import React, {useEffect, useRef, useState} from 'react';
 import {ActivityIndicator, BackHandler, StyleSheet, Text, View} from 'react-native';
 import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
@@ -139,7 +140,7 @@ export const ContaTela = ({aoFechar}: {aoFechar: () => void}) => {
   );
 };
 
-const estilos = StyleSheet.create({
+const estilos = folha({
   fundo: {...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center'},
   caixa: {
     width: dp(760),

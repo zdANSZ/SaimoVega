@@ -1,4 +1,6 @@
-import React, {memo, useState} from 'react';
+import {folha} from '../tema_saimo/folha';
+import {Acumulo, estourarEm} from '../tema_saimo/Efeitos';
+import React, {memo, useRef, useState} from 'react';
 import {Image, Pressable, StyleSheet, Text, View} from 'react-native';
 import {cores, dp} from '../tema';
 
@@ -21,9 +23,11 @@ interface Props {
 export const Capa = memo(({titulo, capa, progresso, focoInicial, aoFocar, aoEscolher}: Props) => {
   const [foco, setFoco] = useState(false);
   const [falhou, setFalhou] = useState(false);
+  const meu = useRef<View>(null);
   const inicial = (titulo.trim()[0] || '#').toUpperCase();
   return (
     <Pressable
+      ref={meu}
       role="button"
       aria-label={titulo}
       hasTVPreferredFocus={focoInicial}
@@ -32,7 +36,10 @@ export const Capa = memo(({titulo, capa, progresso, focoInicial, aoFocar, aoEsco
         aoFocar?.();
       }}
       onBlur={() => setFoco(false)}
-      onPress={aoEscolher}
+      onPress={() => {
+        estourarEm(meu.current);
+        aoEscolher();
+      }}
       style={[estilos.caixa, foco && estilos.foco]}>
       <View style={estilos.poster}>
         <Text style={estilos.inicial}>{inicial}</Text>
@@ -48,11 +55,12 @@ export const Capa = memo(({titulo, capa, progresso, focoInicial, aoFocar, aoEsco
       <Text numberOfLines={2} style={estilos.nome}>
         {titulo}
       </Text>
+      <Acumulo />
     </Pressable>
   );
 });
 
-const estilos = StyleSheet.create({
+const estilos = folha({
   caixa: {
     width: dp(136),
     margin: dp(8),

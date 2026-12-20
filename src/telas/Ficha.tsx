@@ -1,3 +1,4 @@
+import {folha} from '../tema_saimo/folha';
 import React, {memo, useEffect, useRef, useState} from 'react';
 import {ActivityIndicator, BackHandler, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {Degrade} from '../componentes/Degrade';
@@ -305,7 +306,7 @@ export const Ficha = ({titulo, aoVoltar, aoTocar}: {titulo: Titulo; aoVoltar: ()
   );
 };
 
-const estilos = StyleSheet.create({
+const estilos = folha({
   tela: {flex: 1, backgroundColor: cores.fundo},
   fundo: {...StyleSheet.absoluteFillObject, opacity: 0.6},
   conteudo: {paddingHorizontal: dp(56), paddingTop: dp(40), paddingBottom: dp(80)},

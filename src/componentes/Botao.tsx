@@ -1,5 +1,7 @@
-import React, {useState} from 'react';
-import {Pressable, StyleSheet, Text, View, ViewStyle} from 'react-native';
+import {folha} from '../tema_saimo/folha';
+import React, {useRef, useState} from 'react';
+import {Acumulo, estourarEm} from '../tema_saimo/Efeitos';
+import {Pressable, Text, View, ViewStyle} from 'react-native';
 import {cores, fontes, medidas, s} from '../tema';
 
 interface Props {
@@ -18,6 +20,7 @@ interface Props {
  */
 export const Botao = ({rotulo, aoEscolher, ativo, focoInicial, estilo, aoFocar, testID}: Props) => {
   const [focado, setFocado] = useState(false);
+  const caixa = useRef<View>(null);
   return (
     <Pressable
       testID={testID}
@@ -29,16 +32,20 @@ export const Botao = ({rotulo, aoEscolher, ativo, focoInicial, estilo, aoFocar, 
         aoFocar?.();
       }}
       onBlur={() => setFocado(false)}
-      onPress={aoEscolher}
+      onPress={() => {
+        estourarEm(caixa.current);
+        aoEscolher();
+      }}
       style={[estilos.base, ativo && estilos.ativo, estilo, focado && estilos.focado]}>
-      <View>
+      <View ref={caixa}>
+        <Acumulo em="botoes" />
         <Text style={[estilos.texto, focado && estilos.textoFocado]}>{rotulo}</Text>
       </View>
     </Pressable>
   );
 };
 
-const estilos = StyleSheet.create({
+const estilos = folha({
   base: {
     paddingHorizontal: s(42),
     paddingVertical: s(18),

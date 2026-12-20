@@ -1,5 +1,6 @@
+import {folha} from '../tema_saimo/folha';
 import React, {useState} from 'react';
-import {Pressable, StyleSheet, Text, TextInput, TextInputProps, View} from 'react-native';
+import {Pressable, Text, TextInput, TextInputProps, View} from 'react-native';
 import {Icone, NomeIcone} from './Icone';
 import {cores, dp} from '../tema';
 
@@ -92,7 +93,7 @@ export const Campo = (props: TextInputProps & {rotulo: string}) => {
   );
 };
 
-const estilos = StyleSheet.create({
+const estilos = folha({
   botao: {
     flexDirection: 'row',
     alignItems: 'center',

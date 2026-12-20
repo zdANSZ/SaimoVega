@@ -1,5 +1,6 @@
+import {folha} from '../tema_saimo/folha';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {FlatList, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {FlatList, Pressable, ScrollView, Text, View} from 'react-native';
 import {Campo} from '../componentes/Controles';
 import {Capa, LARGURA_CAPA} from '../componentes/Capa';
 import {Canal, MinhasListas} from '../core/minhasListas';
@@ -7,14 +8,32 @@ import {canaisDoSaimo} from '../core/canaisSaimo';
 import {ListaVod, Titulo} from '../core/listaVod';
 import {titulosDoSaimo} from '../core/acervoSaimo';
 import {aoComando} from '../core/connect';
+import {emLotes} from '../core/lotes';
 import {cores, dp} from '../tema';
 
-const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const semAcento = (s: string) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** Os primeiros `limite` itens cujo nome tem o que foi digitado. */
+/** Os nomes sem acento, feitos em lotes (são dezenas de milhares). null enquanto prepara. */
+function useNomes<T>(itens: T[], nome: (x: T) => string): string[] | null {
+  const [pronto, setPronto] = useState<{de: T[]; nomes: string[]} | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    const nomes: string[] = [];
+    emLotes(itens, (x) => nomes.push(semAcento(nome(x)))).then(() => vivo && setPronto({de: itens, nomes}));
+    return () => {
+      vivo = false;
+    };
+  }, [itens, nome]);
+  return pronto?.de === itens ? pronto.nomes : null;
+}
+
+const nomeDoCanal = (c: Canal) => c.nome;
+const nomeDoTitulo = (t: Titulo) => t.titulo;
+
 function achar<T>(itens: T[], nomes: string[] | null, q: string, limite: number): T[] {
   const saida: T[] = [];
-  if (!nomes) return saida;
+  if (!nomes || q.length < 2) return saida;
   for (let i = 0; i < itens.length && saida.length < limite; i++) if (nomes[i]?.includes(q)) saida.push(itens[i]);
   return saida;
 }
@@ -73,9 +92,8 @@ export const BuscaTela = ({aoAbrirCanal, aoEscolher}: {aoAbrirCanal: (nome: stri
     const espera = setTimeout(() => setQ(semAcento(texto.trim())), 450);
     return () => clearTimeout(espera);
   }, [texto]);
-  // Os nomes sem acento são feitos uma vez, na primeira busca: são dezenas de milhares.
-  const nomesCanais = useMemo(() => (q.length < 2 ? null : canais.map((c) => semAcento(c.nome))), [q.length < 2, canais]);
-  const nomesTitulos = useMemo(() => (q.length < 2 ? null : titulos.map((t) => semAcento(t.titulo))), [q.length < 2, titulos]);
+  const nomesCanais = useNomes(canais, nomeDoCanal);
+  const nomesTitulos = useNomes(titulos, nomeDoTitulo);
   const achadosCanais = useMemo(() => achar(canais, nomesCanais, q, 40), [q, canais, nomesCanais]);
   const achadosTitulos = useMemo(() => achar(titulos, nomesTitulos, q, 80), [q, titulos, nomesTitulos]);
 
@@ -84,7 +102,9 @@ export const BuscaTela = ({aoAbrirCanal, aoEscolher}: {aoAbrirCanal: (nome: stri
       <View style={estilos.campo}>
         <Campo rotulo="Buscar canais, filmes e séries" placeholder="Digite o nome" value={texto} onChangeText={setTexto} hasTVPreferredFocus />
       </View>
-      {texto.trim().length < 2 ? (
+      {texto.trim().length >= 2 && (!nomesCanais || !nomesTitulos) ? (
+        <Text style={estilos.dica}>Buscando…</Text>
+      ) : texto.trim().length < 2 ? (
         <Text style={estilos.dica}>Digite ao menos 2 letras. Pelo celular (Saimo Connect), use "Escrever".</Text>
       ) : !achadosCanais.length && !achadosTitulos.length ? (
         <Text style={estilos.dica}>Nada encontrado para "{texto.trim()}".</Text>
@@ -118,7 +138,7 @@ export const BuscaTela = ({aoAbrirCanal, aoEscolher}: {aoAbrirCanal: (nome: stri
   );
 };
 
-const estilos = StyleSheet.create({
+const estilos = folha({
   tela: {flex: 1},
   conteudo: {paddingLeft: dp(30), paddingBottom: dp(80)},
   campo: {marginLeft: dp(26), marginRight: dp(56), marginTop: dp(8)},

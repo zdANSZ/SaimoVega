@@ -10,6 +10,7 @@ import {armazem} from './armazem';
 import {Arquivos} from './arquivos';
 import {buscarTexto} from './rede';
 import {ListaVod, tipoVod} from './listaVod';
+import {emLotes, folga, objetosEmLotes} from './lotes';
 
 export interface MinhaLista {
   id: string;
@@ -46,6 +47,24 @@ const arquivo = (id: string) => `lista-${id}.json`;
 let cache: MinhaLista[] | null = null;
 const ouvintes = new Set<() => void>();
 const avisar = () => ouvintes.forEach((f) => f());
+let atualizando = false;
+
+/** O mesmo leitor do site, por pedaços de 1.500 entradas: a lista inteira de uma vez trava o Vega. */
+export async function lerM3uEmLotes(texto: string): Promise<CanalLido[]> {
+  const partes = texto.split(/^(?=[ \t]*#EXTINF)/im);
+  if (partes.length <= 1500) return lerM3u(texto);
+  const indice = new Map<string, CanalLido>();
+  for (let i = 0; i < partes.length; i += 1500) {
+    for (const c of lerM3u(partes.slice(i, i + 1500).join(''))) {
+      const k = chaveDoNome(c.nome);
+      const ja = indice.get(k);
+      if (!ja) indice.set(k, c);
+      else for (const f of c.fontes) if (!ja.fontes.some((x) => x.url === f.url)) ja.fontes.push(f);
+    }
+    await folga();
+  }
+  return [...indice.values()].slice(0, 20000);
+}
 
 interface Baixada {
   canais: CanalLido[];
@@ -77,7 +96,7 @@ async function baixar(id: string, link: string): Promise<Baixada> {
   const texto = await buscarTexto(link);
   const limpo = texto.replace(/^\uFEFF+/, '').trimStart();
   if (!limpo.toUpperCase().startsWith('#EXTM3U') && !/#EXTINF/i.test(limpo)) throw new Error('Isso não parece uma lista .m3u');
-  const r = await ListaVod.separarDoM3u(id, lerM3u(texto));
+  const r = await ListaVod.separarDoM3u(id, await lerM3uEmLotes(texto));
   if (!r.canais.length && !r.filmes && !r.series) throw new Error('Essa lista não tem canais, filmes nem séries');
   return r;
 }
@@ -173,29 +192,27 @@ export const MinhasListas = {
     await this.salvar((await this.listas()).filter((x) => x.id !== id));
   },
 
-  /** Atualiza em silêncio as listas com mais de 12 h e devolve os canais ativos (sem os adultos). */
+  /**
+   * Os canais ativos guardados (sem os adultos), na hora. Lista com mais de 12 h
+   * atualiza depois: antes, a tela do Ao vivo ficava vazia esperando.
+   */
   async canais(): Promise<Canal[]> {
     const saida: Canal[] = [];
+    const velhas: string[] = [];
     for (const l of await this.listas()) {
       if (!l.ativa) continue;
-      if (Date.now() - l.atualizadaEm > DOZE_HORAS) {
-        try {
-          await this.atualizar(l.id);
-        } catch {
-          // fica a guardada
-        }
-      }
-      let lidos: CanalLido[] = [];
+      if (Date.now() - l.atualizadaEm > DOZE_HORAS) velhas.push(l.id);
+      const lidos: CanalLido[] = [];
       try {
-        lidos = JSON.parse((await Arquivos.ler(arquivo(l.id))) || '[]');
+        await objetosEmLotes((await Arquivos.ler(arquivo(l.id))) || '[]', (c) => lidos.push(c));
       } catch {
-        lidos = [];
+        // nada guardado
       }
-      for (const c of lidos) {
-        if (ehRestrito(c) || tipoVod(c)) continue;
+      await emLotes(lidos, (c) => {
+        if (ehRestrito(c) || tipoVod(c)) return;
         saida.push({
           id: `minha-${l.id}-${chaveDoNome(c.nome)}`,
-          nome: c.nome,
+          nome: String(c.nome ?? ''),
           logo: c.logo || '',
           grupo: c.grupo || l.nome,
           fontes: c.fontes.map((f) => ({
@@ -205,7 +222,14 @@ export const MinhasListas = {
             userAgent: f.ua || undefined,
           })),
         });
-      }
+      });
+    }
+    if (velhas.length && !atualizando) {
+      atualizando = true;
+      setTimeout(async () => {
+        for (const id of velhas) await this.atualizar(id).catch(() => {});
+        atualizando = false;
+      }, 8000);
     }
     return saida;
   },

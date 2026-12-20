@@ -16,6 +16,7 @@ import type {CanalLido} from '../compartilhado/leitorM3u';
 import {classificarItem, tituloDoFilme} from '../compartilhado/classificarM3u';
 import {deLink, urlApi, urlEpisodio, urlFilme, verificarEntrada, type ContaXtream} from '../compartilhado/xtream';
 import {Arquivos} from './arquivos';
+import {emLotes, objetosEmLotes} from './lotes';
 import {buscarTexto} from './rede';
 import {episodiosDoSaimo} from './acervoSaimo';
 import {episodiosDoAddon} from './vodAddons';
@@ -67,18 +68,74 @@ const DOZE_HORAS = 12 * 3600 * 1000;
 const RE_EP = /\bS(\d{1,3})\s*[ .:_-]?\s*E(\d{1,4})\b/i;
 const arquivo = (id: string) => `vod-${id}.json`;
 
+// Um item por linha: lê em lotes, sem um JSON.parse de vários MB.
 async function gravar(id: string, dado: Guardado | null) {
-  if (dado) await Arquivos.gravar(arquivo(id), JSON.stringify(dado));
-  else await Arquivos.apagar(arquivo(id));
+  if (!dado) {
+    await Arquivos.apagar(arquivo(id));
+    return;
+  }
+  const linhas = [JSON.stringify({v: 2, em: dado.em, cats: dado.cats})];
+  await emLotes(dado.filmes, (f) => linhas.push(`f${JSON.stringify(f)}`));
+  await emLotes(dado.series, (s) => linhas.push(`s${JSON.stringify(s)}`));
+  await Arquivos.gravar(arquivo(id), linhas.join('\n'));
 }
 
 async function lerGuardado(id: string): Promise<Guardado | null> {
   try {
-    const g = JSON.parse((await Arquivos.ler(arquivo(id))) || 'null');
-    return g && Array.isArray(g.filmes) ? g : null;
+    const texto = await Arquivos.ler(arquivo(id));
+    if (!texto) return null;
+    if (!texto.startsWith('{"v":2')) {
+      // Formato antigo (até a 3.8.2): lido uma vez e regravado no novo.
+      const g = JSON.parse(texto);
+      if (!g || !Array.isArray(g.filmes)) return null;
+      await gravar(id, g);
+      return g;
+    }
+    const linhas = texto.split('\n');
+    const cabeca = JSON.parse(linhas[0]);
+    const g: Guardado = {em: cabeca.em, cats: cabeca.cats || [], filmes: [], series: []};
+    await emLotes(linhas, (l) => {
+      if (l[0] === 'f') g.filmes.push(JSON.parse(l.slice(1)));
+      else if (l[0] === 's') g.series.push(JSON.parse(l.slice(1)));
+    });
+    return g;
   } catch {
     return null;
   }
+}
+
+/** Os títulos de uma lista, como o On Demand mostra. Feitos uma vez por lista. */
+async function titulosDe(id: string, g: Guardado): Promise<Titulo[]> {
+  const saida: Titulo[] = [];
+  await emLotes(g.filmes, (f, i) =>
+    saida.push({
+      id: `lf_${id}_${i}`,
+      titulo: String(f.t ?? ''),
+      serie: false,
+      capa: f.c,
+      grupo: f.g,
+      ano: f.a || undefined,
+      nota: f.n || undefined,
+      sinopse: f.s2 || undefined,
+      fontes: Array.isArray(f.u) ? f.u : [String(f.u)],
+      lista: {id, indice: i, novo: f.d},
+    }),
+  );
+  await emLotes(g.series, (s, i) =>
+    saida.push({
+      id: `ls_${id}_${i}`,
+      titulo: String(s.t ?? ''),
+      serie: true,
+      capa: s.c,
+      grupo: s.g,
+      ano: s.a || undefined,
+      nota: s.n || undefined,
+      sinopse: s.s2 || undefined,
+      fontes: [],
+      lista: {id, serie: s.id || undefined, indice: i, novo: s.d},
+    }),
+  );
+  return saida;
 }
 
 /** "Nome (2008)" ou "Nome - 2008" vira "Nome" (o ano vai para o selo). */
@@ -119,35 +176,25 @@ function mapaCategorias(json: string): {mapa: Map<string, string>; ordem: string
   return {mapa, ordem};
 }
 
-function lerArray(json: string): any[] {
-  try {
-    const v = JSON.parse(json);
-    return Array.isArray(v) ? v : [];
-  } catch {
-    return [];
-  }
-}
-
 /** Filmes e séries de uma conta pela API. Lança erro se a conta não entra. */
 async function daApi(conta: ContaXtream): Promise<Guardado> {
   const motivo = verificarEntrada(await buscarTexto(urlApi(conta)));
   if (motivo) throw new Error('sem acesso');
-  const [vc, vs, sc, ss] = await Promise.all([
+  const [vc, sc] = await Promise.all([
     buscarTexto(urlApi(conta, 'get_vod_categories')).catch(() => '[]'),
-    buscarTexto(urlApi(conta, 'get_vod_streams')).catch(() => '[]'),
     buscarTexto(urlApi(conta, 'get_series_categories')).catch(() => '[]'),
-    buscarTexto(urlApi(conta, 'get_series')).catch(() => '[]'),
   ]);
   const catF = mapaCategorias(vc);
   const catS = mapaCategorias(sc);
   const filmes: FilmeGuardado[] = [];
-  for (const o of lerArray(vs)) {
+  // Um pedido grande de cada vez, lido objeto a objeto.
+  await objetosEmLotes(await buscarTexto(urlApi(conta, 'get_vod_streams')).catch(() => '[]'), (o) => {
     const id = String(o?.stream_id ?? '').trim();
     const t = String(o?.name ?? '').trim();
-    if (!id || !t) continue;
+    if (!id || !t) return;
     const g = catF.mapa.get(String(o?.category_id ?? '')) || 'Filmes';
     const x = String(o?.is_adult ?? '0') === '1' || ehRestrito({nome: t, grupo: g});
-    if (x) continue;
+    if (x) return;
     const ext = String(o?.container_extension || 'mp4').replace(/^\.+/, '') || 'mp4';
     const limpo = tituloDoFilme(t, g);
     filmes.push({
@@ -160,14 +207,14 @@ async function daApi(conta: ContaXtream): Promise<Guardado> {
       d: parseInt(String(o?.added ?? '0'), 10) || 0,
       x,
     });
-  }
+  });
   const series: SerieGuardada[] = [];
-  for (const o of lerArray(ss)) {
+  await objetosEmLotes(await buscarTexto(urlApi(conta, 'get_series')).catch(() => '[]'), (o) => {
     const id = String(o?.series_id ?? '').trim();
     const t = String(o?.name ?? '').trim();
-    if (!id || !t) continue;
+    if (!id || !t) return;
     const g = catS.mapa.get(String(o?.category_id ?? '')) || 'Séries';
-    if (ehRestrito({nome: t, grupo: g})) continue;
+    if (ehRestrito({nome: t, grupo: g})) return;
     series.push({
       t,
       g,
@@ -179,7 +226,7 @@ async function daApi(conta: ContaXtream): Promise<Guardado> {
       x: false,
       s2: String(o?.plot ?? '').slice(0, 600),
     });
-  }
+  });
   if (!filmes.length && !series.length) throw new Error('vazio');
   return {em: Date.now(), filmes, series, cats: [...catF.ordem, ...catS.ordem]};
 }
@@ -203,7 +250,7 @@ export function tipoVod(c: CanalLido): {tipo: 'filme' | 'episodio'; s?: number; 
 }
 
 /** Itens de filme/episódio de uma lista .m3u comum. */
-function doM3u(itens: CanalLido[]): Guardado {
+async function doM3u(itens: CanalLido[], canais: CanalLido[]): Promise<Guardado> {
   const filmes: FilmeGuardado[] = [];
   const porFilme = new Map<string, FilmeGuardado>();
   const porSerie = new Map<string, SerieGuardada>();
@@ -212,10 +259,11 @@ function doM3u(itens: CanalLido[]): Guardado {
     if (!cats.includes(g)) cats.push(g);
     return g;
   };
-  for (const c of itens) {
+  await emLotes(itens, (c) => {
     const url = c.fontes[0]?.url || '';
     const v = tipoVod(c);
-    if (!v || !url || ehRestrito(c)) continue;
+    if (!v) canais.push(c);
+    if (!v || !url || ehRestrito(c)) return;
     const nome = c.nome.trim();
     if (v.tipo === 'filme') {
       const g = cat((c.grupo || 'Filmes').trim());
@@ -226,7 +274,7 @@ function doM3u(itens: CanalLido[]): Guardado {
       const ja = porFilme.get(k);
       if (ja) {
         for (const f of c.fontes) if (f.url && !ja.u.includes(f.url)) ja.u.push(f.url);
-        continue;
+        return;
       }
       const f: FilmeGuardado = {
         t: tituloF,
@@ -240,7 +288,7 @@ function doM3u(itens: CanalLido[]): Guardado {
       };
       porFilme.set(k, f);
       filmes.push(f);
-      continue;
+      return;
     }
     const m = RE_EP.exec(nome);
     const serie = (m ? nome.slice(0, m.index) : nome).replace(/[\s\-–:|]+$/, '').trim() || nome;
@@ -252,7 +300,7 @@ function doM3u(itens: CanalLido[]): Guardado {
     }
     const resto = m ? nome.slice(m.index + m[0].length).replace(/^[\s\-–:|]+/, '').trim() : '';
     s.eps!.push({s: m ? parseInt(m[1], 10) : v.s ?? 1, e: m ? parseInt(m[2], 10) : v.e ?? s.eps!.length + 1, t: resto, u: url});
-  }
+  });
   return {em: Date.now(), filmes, series: [...porSerie.values()], cats};
 }
 
@@ -267,6 +315,7 @@ const ouvintes = new Set<() => void>();
 
 export class ListaVod {
   private static porLista = new Map<string, Guardado>();
+  private static titulos = new Map<string, Titulo[]>();
   private static itensCache: Titulo[] | null = null;
   private static pedido: Promise<void> | null = null;
   /** Listas guardadas (MinhasListas), injetadas para não criar ciclo de import. */
@@ -284,15 +333,16 @@ export class ListaVod {
 
   /** Separa filmes/séries de uma lista .m3u comum e devolve só os canais ao vivo. */
   static async separarDoM3u(id: string, lidos: CanalLido[]): Promise<{canais: CanalLido[]; filmes: number; series: number}> {
-    const canais = lidos.filter((c) => !tipoVod(c));
+    const canais: CanalLido[] = [];
+    const g = await doM3u(lidos, canais);
     if (canais.length === lidos.length) {
       this.porLista.delete(id);
+      this.titulos.delete(id);
       await gravar(id, null);
       this.mudou();
       return {canais, filmes: 0, series: 0};
     }
-    const g = doM3u(lidos);
-    this.porLista.set(id, g);
+    await this.guardar(id, g);
     await gravar(id, g);
     this.mudou();
     return {canais, filmes: g.filmes.length, series: g.series.length};
@@ -304,7 +354,7 @@ export class ListaVod {
     if (!conta) return null;
     try {
       const g = await daApi(conta);
-      this.porLista.set(id, g);
+      await this.guardar(id, g);
       await gravar(id, g);
       this.mudou();
       return {filmes: g.filmes.length, series: g.series.length};
@@ -318,7 +368,13 @@ export class ListaVod {
     return {filmes: g?.filmes.length || 0, series: g?.series.length || 0};
   }
 
+  private static async guardar(id: string, g: Guardado) {
+    this.titulos.set(id, await titulosDe(id, g));
+    this.porLista.set(id, g);
+  }
+
   static async esquecer(id: string) {
+    this.titulos.delete(id);
     this.porLista.delete(id);
     await gravar(id, null);
     this.mudou();
@@ -334,6 +390,7 @@ export class ListaVod {
       for (const id of [...this.porLista.keys()]) {
         if (!ids.has(id)) {
           this.porLista.delete(id);
+          this.titulos.delete(id);
           mexeu = true;
         }
       }
@@ -341,7 +398,7 @@ export class ListaVod {
         if (!this.porLista.has(l.id)) {
           const g = await lerGuardado(l.id);
           if (g) {
-            this.porLista.set(l.id, g);
+            await this.guardar(l.id, g);
             mexeu = true;
           }
         }
@@ -359,40 +416,7 @@ export class ListaVod {
   }
 
   static itens(): Titulo[] {
-    if (!this.itensCache) {
-      const saida: Titulo[] = [];
-      this.porLista.forEach((g, id) => {
-        g.filmes.forEach((f, i) =>
-          saida.push({
-            id: `lf_${id}_${i}`,
-            titulo: f.t,
-            serie: false,
-            capa: f.c,
-            grupo: f.g,
-            ano: f.a || undefined,
-            nota: f.n || undefined,
-            sinopse: f.s2 || undefined,
-            fontes: Array.isArray(f.u) ? f.u : [String(f.u)],
-            lista: {id, indice: i, novo: f.d},
-          }),
-        );
-        g.series.forEach((s, i) =>
-          saida.push({
-            id: `ls_${id}_${i}`,
-            titulo: s.t,
-            serie: true,
-            capa: s.c,
-            grupo: s.g,
-            ano: s.a || undefined,
-            nota: s.n || undefined,
-            sinopse: s.s2 || undefined,
-            fontes: [],
-            lista: {id, serie: s.id || undefined, indice: i, novo: s.d},
-          }),
-        );
-      });
-      this.itensCache = saida;
-    }
+    if (!this.itensCache) this.itensCache = ([] as Titulo[]).concat(...this.titulos.values());
     return this.itensCache;
   }
 

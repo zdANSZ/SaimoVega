@@ -1,5 +1,6 @@
+import {folha} from '../tema_saimo/folha';
 import React, {useEffect, useState} from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Pressable, Text, View} from 'react-native';
 import {Icone, NomeIcone} from '../componentes/Icone';
 import {MinhasListas} from '../core/minhasListas';
 import {Enderecos} from '../core/enderecos';
@@ -73,7 +74,7 @@ export const Inicio = () => {
   );
 };
 
-const estilos = StyleSheet.create({
+const estilos = folha({
   tela: {flex: 1, paddingLeft: dp(56), paddingTop: dp(16)},
   titulo: {color: cores.texto, fontSize: dp(32), fontWeight: '500'},
   meta: {color: cores.acento, fontSize: dp(17), marginTop: dp(4)},

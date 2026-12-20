@@ -1,3 +1,4 @@
+import {folha} from '../tema_saimo/folha';
 import React, {useEffect, useMemo, useState} from 'react';
 import {ActivityIndicator, BackHandler, FlatList, Image, Pressable, StyleSheet, Text, View} from 'react-native';
 import {useTVEventHandler} from '@amazon-devices/react-native-kepler';
@@ -167,7 +168,7 @@ export const RadiosTela = ({aoTelaCheia}: {aoTelaCheia: (cheia: boolean) => void
   );
 };
 
-const estilos = StyleSheet.create({
+const estilos = folha({
   tela: {flex: 1},
   chips: {flexGrow: 0, marginLeft: dp(44), marginTop: dp(6)},
   chip: {marginRight: dp(8), paddingHorizontal: dp(16), paddingVertical: dp(6), borderRadius: dp(18), borderWidth: dp(3), borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,0.1)'},

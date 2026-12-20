@@ -1,5 +1,7 @@
+import {folha} from '../tema_saimo/folha';
+import {Temas} from '../tema_saimo/loja';
 import React, {useCallback, useEffect, useState} from 'react';
-import {ScrollView, StyleSheet, Text, View} from 'react-native';
+import {ScrollView, Text, View} from 'react-native';
 import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
 import {LinhaPainel, Painel} from '../componentes/Painel';
 import {detalheDaLista, MinhaLista, MinhasListas} from '../core/minhasListas';
@@ -157,6 +159,24 @@ export const Ajustes = () => {
     );
   };
 
+  const escolherTema = async () => {
+    const lista = await Temas.galeria().catch(() => null);
+    Painel.mostrar(
+      'Temas',
+      [
+        {texto: 'Padrão do Saimo', detalhe: 'O visual de sempre', marcado: !Temas.atual, acao: () => void Temas.remover()},
+        ...(lista ?? []).map((t) => ({
+          texto: t.nome,
+          detalhe: `por ${t.autor}`,
+          marcado: Temas.atual?.id === t.id,
+          acao: () => void Temas.aplicar(t.id).catch(() => Painel.mostrar('Não consegui baixar esse tema', [{texto: 'Fechar', icone: 'close' as const, acao: () => undefined}])),
+        })),
+      ],
+      lista ? 'Crie o seu em saimo-tv.com.br/temas' : 'Sem conexão com a galeria agora',
+      devolverFoco,
+    );
+  };
+
   const escolherRegionais = () => {
     const definir = (m: Modo) => {
       Regionais.definirModo(m).then(() => setVolta((v) => v + 1));
@@ -176,6 +196,12 @@ export const Ajustes = () => {
       </View>
       <TVFocusGuideView autoFocus style={estilos.lista}>
         <ScrollView contentContainerStyle={estilos.listaConteudo}>
+          <Text style={estilos.secao}>APARÊNCIA</Text>
+          <LinhaPainel
+            key={`tema-${volta}`}
+            item={{texto: 'Temas', detalhe: Temas.atual ? 'Tema em uso' : 'Mudar o visual do Saimo', acao: () => void escolherTema()}}
+            aoEscolher={() => void escolherTema()}
+          />
           <Text style={estilos.secao}>CONTA</Text>
           <LinhaPainel
             key={`conta-${volta}`}
@@ -335,7 +361,7 @@ export const Ajustes = () => {
   );
 };
 
-const estilos = StyleSheet.create({
+const estilos = folha({
   tela: {flex: 1, flexDirection: 'row', paddingLeft: dp(64), paddingRight: dp(64), paddingTop: dp(48)},
   coluna: {width: dp(360)},
   titulo: {color: cores.texto, fontSize: dp(38), fontWeight: '500'},

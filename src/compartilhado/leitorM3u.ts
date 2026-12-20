@@ -31,7 +31,7 @@ const RESOLUCAO = /(\d{3,4}[pi])/i;
 
 /** Chave de comparação do nome: minúsculas, sem acentos, só letras e números. */
 export function chaveDoNome(nome: string): string {
-  return nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return String(nome ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
 function atributo(linha: string, nome: string): string | null {

@@ -1,5 +1,6 @@
+import {folha} from '../tema_saimo/folha';
 import React from 'react';
-import {StyleSheet, Text, View} from 'react-native';
+import {Text, View} from 'react-native';
 import {Botao} from '../componentes/Botao';
 import {cores, fontes, medidas, s} from '../tema';
 
@@ -22,7 +23,7 @@ export const Aviso = ({titulo, texto, acao}: Props) => (
   </View>
 );
 
-const estilos = StyleSheet.create({
+const estilos = folha({
   caixa: {paddingHorizontal: medidas.margem, paddingTop: s(120)},
   titulo: {color: cores.texto, fontSize: fontes.titulo, fontWeight: '700'},
   texto: {color: cores.textoSecundario, fontSize: fontes.subtitulo, marginTop: s(24), maxWidth: s(1800), lineHeight: s(60)},

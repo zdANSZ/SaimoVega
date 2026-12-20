@@ -28,7 +28,7 @@ Perfis.aoMudar(() => {
 });
 const ouvintes = new Set<() => void>();
 
-const base = (titulo: string) => titulo.toLowerCase().replace(/\s+/g, ' ').trim();
+const base = (titulo: string) => String(titulo ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
 export const chaveDe = (titulo: string, temporada?: number, episodio?: number) =>
   temporada ? `${base(titulo)}|${temporada}|${episodio}` : base(titulo);
 

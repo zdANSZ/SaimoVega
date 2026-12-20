@@ -1,6 +1,9 @@
+import {folha} from './tema_saimo/folha';
+import {arquivo, Temas} from './tema_saimo/loja';
+import {EfeitosDoTema} from './tema_saimo/Efeitos';
 import React, {useEffect, useRef, useState} from 'react';
 import {aoComando, avisarEstado, iniciarConnect, informarTela} from './core/connect';
-import {ImageBackground, StatusBar, StyleSheet, View} from 'react-native';
+import {ImageBackground, StatusBar, View, StyleSheet} from 'react-native';
 import {BarraDoTopo, Aba} from './componentes/BarraDoTopo';
 import {Inicio} from './telas/Inicio';
 import {Ajustes} from './telas/Ajustes';
@@ -54,6 +57,13 @@ export const App = () => {
   const [canalInicial, setCanalInicial] = useState<string | undefined>(undefined);
   /** Rádio tocando em tela cheia (sem o menu do topo). */
   const [radioCheia, setRadioCheia] = useState(false);
+
+  const [geracao, setGeracao] = useState(Temas.geracao);
+  useEffect(() => {
+    const parar = Temas.aoMudar(() => setGeracao(Temas.geracao));
+    void Temas.carregar();
+    return parar;
+  }, []);
 
   // Saimo Connect: o celular manda abrir telas, sintonizar, voltar e ir ao início.
   const vivo = useRef({aba, ficha, video});
@@ -197,18 +207,28 @@ export const App = () => {
     );
   }
 
+  const temaFundo = Temas.atual?.tema.fundo;
+  const imagemDoTema = arquivo(temaFundo?.imagem);
+  const escurecer = temaFundo?.escurecer ?? 0;
   return (
-    <ImageBackground source={require('./assets/fundo_app.jpg')} resizeMode="cover" style={estilos.app}>
+    <ImageBackground
+      key={geracao}
+      // Tema sem imagem: fica a cor de fundo dele, não a foto de sempre.
+      source={imagemDoTema ? {uri: imagemDoTema} : temaFundo ? undefined : require('./assets/fundo_app.jpg')}
+      resizeMode="cover"
+      style={estilos.app}>
       <StatusBar hidden />
+      {escurecer > 0 ? <View style={[StyleSheet.absoluteFill, {backgroundColor: `rgba(0,0,0,${escurecer})`}]} /> : null}
       {/* Rádio tocando em tela cheia: some o menu, a tela da rádio continua a mesma (não reinicia). */}
       {aba === 'radios' && radioCheia ? null : <BarraDoTopo aba={aba} aoEscolher={setAba} relogio={relogio} />}
       {pronto ? <View style={estilos.conteudo}>{tela()}</View> : null}
+      <EfeitosDoTema />
       <PainelRaiz />
     </ImageBackground>
   );
 };
 
-const estilos = StyleSheet.create({
+const estilos = folha({
   app: {flex: 1, backgroundColor: cores.fundo},
   conteudo: {flex: 1},
 });

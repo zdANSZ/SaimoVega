@@ -8,6 +8,7 @@
  */
 import {Enderecos} from './enderecos';
 import {buscarTexto} from './rede';
+import {emLotes} from './lotes';
 import type {Temporada, Titulo} from './listaVod';
 
 const VALIDADE = 30 * 60 * 1000;
@@ -15,7 +16,7 @@ let fichasCache: {em: number; base: string; itens: Titulo[]} | null = null;
 let bases: {base: string; lista: string[]} | null = null;
 let marcas: string | null = null;
 
-const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+const semAcento = (s: string) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 const gavetaDe = (titulo: string) => {
   const l = semAcento(titulo).charAt(0).toUpperCase();
   // '#' (números e símbolos) vai codificado: cru, o endereço acabava em "filmes-" (404).
@@ -85,10 +86,10 @@ export async function titulosDoSaimo(): Promise<Titulo[]> {
   try {
     const texto = await buscarTexto(`${endereco}fichas.txt?t=${Math.floor(Date.now() / 300000)}`);
     const itens: Titulo[] = [];
-    for (const linha of texto.split('\n')) {
-      if (!linha || linha[0] === '#' || linha.startsWith('capa:')) continue;
+    await emLotes(texto.split('\n'), (linha) => {
+      if (!linha || linha[0] === '#' || linha.startsWith('capa:')) return;
       const p = linha.split('\t');
-      if (p.length < 5) continue;
+      if (p.length < 5) return;
       const serie = p[0] === 's';
       const titulo = p[1].trim();
       let capa = p[3].trim();
@@ -106,7 +107,7 @@ export async function titulosDoSaimo(): Promise<Titulo[]> {
         fontes: [],
         saimo: true,
       });
-    }
+    });
     if (itens.length) fichasCache = {em: Date.now(), base: endereco, itens};
   } catch {
     // sem rede: o que já havia

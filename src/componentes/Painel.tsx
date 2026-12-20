@@ -1,3 +1,4 @@
+import {folha} from '../tema_saimo/folha';
 import React, {useEffect, useState} from 'react';
 import {BackHandler, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
@@ -127,7 +128,7 @@ export const PainelRaiz = () => {
   );
 };
 
-const estilos = StyleSheet.create({
+const estilos = folha({
   fundo: {...StyleSheet.absoluteFillObject, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.35)'},
   fora: {flex: 1},
   painel: {

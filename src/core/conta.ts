@@ -130,7 +130,7 @@ export async function sairDaConta(): Promise<void> {
 
 /* ───────────── o pacote ───────────── */
 
-const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+const semAcento = (s: string) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 const letraDe = (t: string) => {
   const l = semAcento(t).charAt(0).toUpperCase();
   return /[A-Z]/.test(l) ? l : '#';

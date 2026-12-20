@@ -55,7 +55,7 @@ export const Regionais = {
 };
 
 const normalizar = (s: string) =>
-  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 export function regionalDe(nome: string): {rede: string; praca: string} | null {
   const palavras = normalizar(nome).split(' ').filter(Boolean);
