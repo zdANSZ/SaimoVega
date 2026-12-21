@@ -6,6 +6,8 @@ import {BotaoFicha, Campo} from '../componentes/Controles';
 import {aoMudarConnect, desligar, estadoConnect, ligarNoIp, procurar} from '../core/connect';
 import {cores, dp} from '../tema';
 
+const NAO_ACHEI = 'Não achei o celular. Abra o Saimo no celular, toque no ícone de TV e escolha "Fire TV".';
+
 /**
  * "Controlar pelo celular" (Saimo Connect): a TV procura sozinha o celular com o
  * app do Saimo aberto na mesma rede. Se a rede for outra, dá para digitar o IP
@@ -16,6 +18,18 @@ export const ConnectTela = ({aoFechar}: {aoFechar: () => void}) => {
   const [ip, setIp] = useState('');
   const [aviso, setAviso] = useState('');
   useEffect(() => aoMudarConnect(setE), []);
+  // Abrir a tela já procura na rede inteira (fora daqui, a TV só tenta o último celular).
+  useEffect(() => {
+    let aberta = true;
+    if (!estadoConnect().conectado) {
+      procurar(true).then((ok) => {
+        if (aberta && !ok && !estadoConnect().conectado) setAviso(NAO_ACHEI);
+      });
+    }
+    return () => {
+      aberta = false;
+    };
+  }, []);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       aoFechar();
@@ -26,8 +40,8 @@ export const ConnectTela = ({aoFechar}: {aoFechar: () => void}) => {
 
   const procurarAgora = async () => {
     setAviso('');
-    const ok = await procurar();
-    if (!ok && !estadoConnect().conectado) setAviso('Não achei o celular. Abra o Saimo no celular, toque no ícone de TV e escolha "Fire TV".');
+    const ok = await procurar(true);
+    if (!ok && !estadoConnect().conectado) setAviso(NAO_ACHEI);
   };
 
   return (
