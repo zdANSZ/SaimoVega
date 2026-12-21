@@ -18,6 +18,12 @@ const PORTA = 8999;
 const CHAVE_ULTIMO = 'saimo-connect-celular';
 const CHAVE_ID = 'saimo-tv-id';
 const REPROCURA_MS = 60_000;
+// Varredura da rede: poucos pedidos por vez e prazo curto (quem não é o celular
+// recusa na hora ou não responde; nos dois casos não precisa esperar 1,5 s).
+const LOTE = 8;
+const PRAZO_SONDA_MS = 1000;
+// Na abertura o app ainda está baixando listas: a varredura espera um pouco.
+const ESPERA_INICIAL_MS = 20_000;
 
 type Msg = Record<string, any> & {t?: string};
 
@@ -175,27 +181,61 @@ async function meuIp(): Promise<string | null> {
   }
 }
 
-/** Procura o celular: o último usado e, se não, a rede inteira (/24) da TV. */
-export async function procurar(): Promise<boolean> {
-  if (estado.procurando || estado.conectado) return estado.conectado;
+/** O último celular usado, se ainda responde. Um pedido só. */
+async function tentarUltimo(): Promise<boolean> {
+  const ultimo = await armazem.ler(CHAVE_ULTIMO);
+  if (ultimo && (await ehCelular(ultimo.split(':')[0]))) {
+    ligar(ultimo);
+    return true;
+  }
+  return false;
+}
+
+let varreduraFeita = false;
+let varredura = 0;
+
+let emCurso: Promise<boolean> | null = null;
+
+/**
+ * Procura o celular. O último usado é tentado sempre. A rede inteira (/24) só
+ * uma vez por abertura do app, sozinha, ou quando a pessoa pede (tela do
+ * Connect). Antes eram os 254 endereços, 32 de cada vez, a cada minuto: o log
+ * enchia de "CURL Error code 7" e a varredura disputava a rede e a thread com
+ * as listas e o vídeo.
+ */
+export async function procurar(redeInteira = false): Promise<boolean> {
+  if (estado.conectado) return true;
+  if (emCurso) {
+    // Já procurando (o último celular, a cada minuto): quem pediu a rede inteira espera e segue.
+    if ((await emCurso) || !redeInteira) return estado.conectado;
+    if (emCurso) return emCurso;
+  }
+  emCurso = procurarAgora(redeInteira);
+  try {
+    return await emCurso;
+  } finally {
+    emCurso = null;
+  }
+}
+
+async function procurarAgora(redeInteira: boolean): Promise<boolean> {
   if (espera) clearTimeout(espera);
   mudar({procurando: true});
+  const esta = ++varredura;
   try {
-    const ultimo = await armazem.ler(CHAVE_ULTIMO);
-    if (ultimo && (await ehCelular(ultimo.split(':')[0]))) {
-      ligar(ultimo);
-      return true;
-    }
+    if (await tentarUltimo()) return true;
+    if (!redeInteira && varreduraFeita) return false;
+    varreduraFeita = true;
     const ip = await meuIp();
     mudar({meuIp: ip});
     if (!ip) return false;
     const rede = ip.slice(0, ip.lastIndexOf('.'));
     const candidatos = Array.from({length: 254}, (_, i) => `${rede}.${i + 1}`).filter((x) => x !== ip);
     let achado: string | null = null;
-    // 32 de cada vez: a rede inteira em ~12 s.
-    for (let i = 0; i < candidatos.length && !achado; i += 32) {
-      const lote = candidatos.slice(i, i + 32);
-      const r = await Promise.all(lote.map(async (c) => ((await ehCelular(c)) ? c : null)));
+    for (let i = 0; i < candidatos.length && !achado; i += LOTE) {
+      if (esta !== varredura) return false; // desligado no meio
+      const lote = candidatos.slice(i, i + LOTE);
+      const r = await Promise.all(lote.map(async (c) => ((await ehCelular(c, PRAZO_SONDA_MS)) ? c : null)));
       achado = r.find(Boolean) ?? null;
     }
     if (achado) {
@@ -205,6 +245,7 @@ export async function procurar(): Promise<boolean> {
     return false;
   } finally {
     mudar({procurando: false});
+    // Daqui para a frente, a cada minuto, só o último celular (um pedido).
     if (!ws) espera = setTimeout(() => void procurar(), REPROCURA_MS);
   }
 }
@@ -220,6 +261,7 @@ export async function ligarNoIp(ip: string): Promise<boolean> {
 
 export function desligar() {
   alvo = null;
+  varredura++;
   if (espera) clearTimeout(espera);
   try {
     ws?.close();
@@ -233,11 +275,12 @@ export function desligar() {
 }
 
 let iniciado = false;
-/** Na abertura do app: procura o celular (e de novo a cada minuto, enquanto não achar). */
+/** Na abertura do app: tenta o último celular na hora; a rede inteira, uma vez, depois de 20 s. */
 export async function iniciarConnect() {
   if (iniciado) return;
   iniciado = true;
   idDaTv = (await armazem.ler(CHAVE_ID)) || `firetv-${Math.random().toString(36).slice(2, 10)}`;
   await armazem.gravar(CHAVE_ID, idDaTv);
-  void procurar();
+  if (await tentarUltimo()) return;
+  espera = setTimeout(() => void procurar(), ESPERA_INICIAL_MS);
 }
