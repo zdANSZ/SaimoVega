@@ -1,9 +1,9 @@
 import {folha} from '../tema_saimo/folha';
 import React, {memo, useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, FlatList, Image, StyleSheet, Text, View} from 'react-native';
+import {ActivityIndicator, FlatList, StyleSheet, Text, View} from 'react-native';
 import {tamanhoDaCapa} from '../tema_saimo/disposicao';
 import {Capa, larguraDaCapa} from '../componentes/Capa';
-import {Degrade} from '../componentes/Degrade';
+import {useFundoDaTela} from '../componentes/FundoDaTela';
 import {ListaVod, Titulo} from '../core/listaVod';
 import {MinhasListas} from '../core/minhasListas';
 import {titulosDoSaimo} from '../core/acervoSaimo';
@@ -60,16 +60,10 @@ const Destaque = () => {
       if (espera) clearTimeout(espera);
     };
   }, []);
+  useFundoDaTela(t?.capa ? t.fundo || t.capa : undefined, !t?.fundo);
   const meta = t ? [t.serie ? 'Série' : 'Filme', t.ano, t.grupo, t.nota ? `★ ${t.nota.toFixed(1)}` : ''].filter(Boolean).join('  ·  ') : '';
   return (
     <>
-      {t?.capa ? (
-        <View style={estilos.fundoGrupo} pointerEvents="none">
-          <Image source={{uri: t.fundo || t.capa}} style={estilos.fundo} resizeMode="cover" blurRadius={t.fundo ? 0 : 6} />
-          <Degrade angulo={0} cores={['#0b0e14ff', '#0b0e14cc', '#0b0e1433']} />
-          <Degrade angulo={90} cores={['#0b0e14ff', '#0b0e14aa', '#0b0e1400']} />
-        </View>
-      ) : null}
       <View style={estilos.destaque}>
         <Text numberOfLines={1} style={estilos.titulo}>
           {t?.titulo || ''}
@@ -261,8 +255,6 @@ export const OnDemand = ({aoEscolher}: {aoEscolher: (e: Escolha) => void}) => {
 const estilos = folha({
   tela: {flex: 1},
   centro: {flex: 1, alignItems: 'center', justifyContent: 'center'},
-  fundoGrupo: {position: 'absolute', left: 0, right: 0, top: 0, bottom: 0},
-  fundo: {...StyleSheet.absoluteFillObject, opacity: 0.55},
   pagina: {marginLeft: dp(56), marginTop: dp(12), color: cores.acento, fontSize: dp(18), fontWeight: '500', letterSpacing: dp(2)},
   destaque: {position: 'absolute', left: dp(56), top: dp(46), width: dp(620), height: dp(130)},
   espacoDestaque: {height: dp(120)},

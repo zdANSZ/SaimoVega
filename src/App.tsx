@@ -1,4 +1,5 @@
 import {lugarDoMenu} from './tema_saimo/disposicao';
+import {FundoDaTela} from './componentes/FundoDaTela';
 import {folha} from './tema_saimo/folha';
 import {arquivo, Temas} from './tema_saimo/loja';
 import {EfeitosDoTema} from './tema_saimo/Efeitos';
@@ -220,6 +221,7 @@ export const App = () => {
       style={estilos.app}>
       <StatusBar hidden />
       {escurecer > 0 ? <View style={[StyleSheet.absoluteFill, {backgroundColor: `rgba(0,0,0,${escurecer})`}]} /> : null}
+      <FundoDaTela />
       {/* Rádio tocando em tela cheia: some o menu, a tela da rádio continua a mesma (não reinicia). */}
       {/* O tema pode pôr o menu em qualquer beirada: ele e a tela dividem o espaço, um nunca cobre o outro. */}
       <View style={{flex: 1, flexDirection: direcaoDoMenu()}}>

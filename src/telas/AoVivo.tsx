@@ -16,6 +16,7 @@ import {separarPorLista, OpcaoDeLista} from '../compartilhado/filtroDeLista';
 import {FonteDoCanal} from '../core/fonteDoCanal';
 import {armazem} from '../core/armazem';
 import {cores, dp} from '../tema';
+import {barraAoVivo, PainelDaBarra, SeloAoVivo} from '../tema_saimo/disposicao';
 
 /**
  * O Ao vivo do TV Box (MainActivity + activity_main.xml): o canal em tela
@@ -302,6 +303,8 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
     return () => clearTimeout(t);
   }, [url, recarga, falhou]);
 
+  const doTema = barraAoVivo();
+
   if (canais === null) return <View style={estilos.tela} />;
   if (!canais.length) {
     return (
@@ -339,6 +342,11 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
       {banner && canal && !lista ? (
         <View style={estilos.banner}>
           <Degrade cores={['#000000f2', '#000000b3', '#00000000']} angulo={90} />
+          {doTema && (doTema.painel.cor || doTema.painel.imagem) ? (
+            <View style={estilos.bannerPainel}>
+              <PainelDaBarra b={doTema} />
+            </View>
+          ) : null}
           <View style={estilos.bannerLogo}>
             {canal.logo ? <Image source={{uri: canal.logo}} style={estilos.logo} resizeMode="contain" /> : null}
           </View>
@@ -348,6 +356,7 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
               <Text numberOfLines={1} style={estilos.bannerNome}>
                 {canal.nome}
               </Text>
+              {doTema ? <SeloAoVivo b={doTema} /> : null}
             </View>
             <Text numberOfLines={1} style={estilos.bannerPrograma}>
               {canal.grupo}
@@ -433,6 +442,7 @@ const estilos = StyleSheet.create({
     paddingTop: dp(70),
     paddingBottom: dp(44),
   },
+  bannerPainel: {position: 'absolute', left: dp(24), right: dp(24), top: dp(20), bottom: dp(12)},
   bannerLogo: {
     width: dp(76),
     height: dp(76),

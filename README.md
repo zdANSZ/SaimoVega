@@ -161,3 +161,7 @@ Ajustes › Aparência › Temas. O Vega pede ao servidor da conta o tema já re
 
 **Interface pelo tema**: `src/tema_saimo/disposicao.tsx` põe o menu na beirada ou no canto e dá as medidas
 dos cartões; as barras do tema valem no player de filmes e séries.
+
+**3.11.0:** no Ao vivo valem o painel atrás do cartão do canal e o selo do tema; no player de filmes, o
+ícone de tocar/pausar. `src/componentes/FundoDaTela.tsx` mostra a imagem do título em foco na tela
+inteira, por trás do menu de lado.

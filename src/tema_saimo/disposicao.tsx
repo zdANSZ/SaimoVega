@@ -7,7 +7,7 @@ import {Animated, Easing, Image, StyleSheet, Text, View} from 'react-native';
 import Svg, {Defs, LinearGradient, Rect, Stop} from '@amazon-devices/react-native-svg';
 import {dp} from '../tema';
 import {Icone} from '../componentes/Icone';
-import {arquivo, Temas} from './loja';
+import {arquivo, iconeDoTema, Temas} from './loja';
 
 export type Cor = string | {gradiente: string[]; angulo?: number};
 
@@ -105,7 +105,77 @@ export interface Barra {
   painel: {cor: Cor | null; imagem?: string; cantos: number; preenchimento: number};
   ponta: {efeito: string; cor: string; cores: string[]; quantidade: number; imagem?: string};
   acompanhantes: {imagem: string; tamanho: number; ancora: string; deslocamentoX: number; deslocamentoY: number; girar: number; balancar: boolean}[];
+  selo?: {forma: 'pilula' | 'ponto' | 'nenhum'; cor: string; pulsar: boolean};
+  botoes?: Botoes | null;
 }
+
+type Corpo = {cor: Cor | null; imagem?: string; icone: string | null; borda: {largura: number; cor: string}};
+/** Botões do player (seção 13.4). No Vega só existe o de tocar/pausar, que mostra o estado. */
+interface Botoes extends Corpo {
+  cantos: number | null;
+  tamanho: number;
+  brilho: {cor: string; raio: number; intensidade: number};
+  principal: Corpo & {tamanho: number};
+}
+
+/** A barra (e o cartão do canal) do ao vivo; null = o de sempre. */
+export function barraAoVivo(): Barra | null {
+  const b = (Temas.atual?.tema as {barras?: {aoVivo?: Barra}} | undefined)?.barras?.aoVivo;
+  return b?.personalizada ? b : null;
+}
+
+/** Cor, gradiente ou imagem do `painel` atrás de um bloco. */
+export const PainelDaBarra = ({b}: {b: Barra}) => {
+  const uri = arquivo(b.painel.imagem);
+  const raio = dp(b.painel.cantos);
+  return uri ? <Image source={{uri}} style={[StyleSheet.absoluteFill, {borderRadius: raio}]} resizeMode="cover" /> : <FundoDoTema cor={b.painel.cor} raio={raio} />;
+};
+
+/** O selo "AO VIVO" do tema. */
+export const SeloAoVivo = ({b}: {b: Barra}) => {
+  const s = b.selo;
+  const t = useLaco(1200, !!s?.pulsar);
+  if (!s || s.forma === 'nenhum') return null;
+  const opacity = s.pulsar ? t.interpolate({inputRange: [0, 0.5, 1], outputRange: [1, 0.55, 1]}) : 1;
+  return s.forma === 'ponto' ? (
+    <Animated.View style={{width: dp(12), height: dp(12), borderRadius: dp(6), backgroundColor: s.cor, opacity}} />
+  ) : (
+    <Animated.View style={{paddingHorizontal: dp(10), paddingVertical: dp(3), borderRadius: dp(20), backgroundColor: s.cor, opacity}}>
+      <Text style={{color: '#ffffff', fontSize: dp(12), fontWeight: '700'}}>AO VIVO</Text>
+    </Animated.View>
+  );
+};
+
+/** O estado do filme (tocando ou pausado) no botão principal do tema; nada quando o tema não fala de botões. */
+export const EstadoDoPlayer = ({b, pausado}: {b: Barra; pausado: boolean}) => {
+  const t = b.botoes;
+  if (!t) return null;
+  const p = t.principal;
+  const base = p.cor || p.imagem ? p : t;
+  const lado = dp(40 * Math.max(1, t.tamanho) * p.tamanho);
+  const raio = Math.min(dp(t.cantos ?? 99), lado / 2);
+  const borda = p.borda.largura > 0 ? p.borda : t.borda;
+  const cor = p.icone ?? t.icone ?? '#ffffffff';
+  const chave = pausado ? 'player.play' : 'player.pausa';
+  const uri = iconeDoTema(chave);
+  const mapa = (Temas.atual?.tema as {icones?: {mapa?: Record<string, {colorido?: boolean} | string>}} | undefined)?.icones?.mapa?.[chave];
+  const colorido = typeof mapa === 'object' && mapa.colorido;
+  const fundo = arquivo(base.imagem);
+  return (
+    <View style={{width: lado, height: lado, marginRight: dp(14), alignItems: 'center', justifyContent: 'center'}}>
+      {t.brilho.intensidade > 0 ? (
+        <View style={{position: 'absolute', left: -dp(4), right: -dp(4), top: -dp(4), bottom: -dp(4), borderRadius: raio + dp(4), backgroundColor: t.brilho.cor, opacity: t.brilho.intensidade * 0.35}} />
+      ) : null}
+      {fundo ? <Image source={{uri: fundo}} style={[StyleSheet.absoluteFill, {borderRadius: raio}]} resizeMode="cover" /> : <FundoDoTema cor={base.cor ?? '#ffffff22'} raio={raio} />}
+      {borda.largura > 0 ? <View style={[StyleSheet.absoluteFill, {borderRadius: raio, borderWidth: dp(borda.largura), borderColor: borda.cor}]} /> : null}
+      {uri ? (
+        <Image source={{uri}} style={{width: lado * 0.55, height: lado * 0.55, tintColor: colorido ? undefined : cor}} resizeMode="contain" />
+      ) : (
+        <Icone nome={pausado ? 'play' : 'pause'} tamanho={lado * 0.6} cor={cor.slice(0, 7)} />
+      )}
+    </View>
+  );
+};
 
 export function barraDeFilmes(): Barra | null {
   const b = (Temas.atual?.tema as {barras?: {filmes?: Barra}} | undefined)?.barras?.filmes;
@@ -240,11 +310,9 @@ export const BarraDoTema = ({b, fracao, esquerda, direita}: {b: Barra; fracao: n
   const trilhoUri = arquivo(b.trilhoImagem);
   const cheiaUri = arquivo(b.preenchimentoImagem);
   const meia = Math.max(h, dp(b.marcador.tamanho)) / 2;
-  const painelUri = arquivo(b.painel.imagem);
   return (
     <View style={{marginHorizontal: dp(b.espaco.margemLateral), marginBottom: dp(b.espaco.margemInferior), marginTop: dp(10), padding: dp(b.painel.preenchimento)}}>
-      <FundoDoTema cor={b.painel.cor} raio={dp(b.painel.cantos)} />
-      {painelUri ? <Image source={{uri: painelUri}} style={[StyleSheet.absoluteFill, {borderRadius: dp(b.painel.cantos)}]} resizeMode="cover" /> : null}
+      <PainelDaBarra b={b} />
       {b.tempo.posicao === 'acima' ? linha : null}
       <View style={{flexDirection: 'row', alignItems: 'center'}}>
         {lados ? <Text style={[texto, {minWidth: dp(70)}]}>{esquerda}</Text> : null}
