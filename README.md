@@ -157,6 +157,8 @@ O watchdog do Vega fecha o app se a thread do JS ficar uns 10 s ocupada. Regra: 
 
 ## Temas (`.saimo`)
 
+**Atualização sozinha** (`Temas.vigiar`): ao abrir e a cada 15 min compara a `marca` do tema em uso com a da galeria e aplica a nova. Com vídeo, rádio ou busca na tela, espera sair (teste: `test/temas.spec.ts`).
+
 Ajustes › Aparência › Temas. O Vega pede ao servidor da conta o tema já resolvido (`/v1/temas/:id/aparelho?app=vega`): cores (`tema_saimo/folha.ts` no lugar do `StyleSheet.create`), fundo, menu (ordem, esconder, textos, ícones), efeitos de fundo, passante, estouro ao escolher e neve nos cartões. Nada por cima de vídeo. Limite de 45 partículas por efeito. Sem vídeo de fundo, sons e fontes do tema.
 
 **Interface pelo tema**: `src/tema_saimo/disposicao.tsx` põe o menu na beirada ou no canto e dá as medidas

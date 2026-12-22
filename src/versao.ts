@@ -1,5 +1,5 @@
 /** Versão mostrada nos Ajustes; acompanha a dos outros apps do Saimo. */
-export const VERSAO = '3.11.0';
+export const VERSAO = '3.11.1';
 
 /**
  * Versão de loja (Amazon Appstore), como o TV Box da Play e o Roku da loja:

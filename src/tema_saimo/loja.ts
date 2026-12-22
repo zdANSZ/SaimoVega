@@ -25,6 +25,8 @@ export interface Efeito {
 export interface TemaAparelho {
   id: string;
   sha: string;
+  /** Arquivo + motor do servidor: mudou na galeria, há versão nova. */
+  marca?: string;
   tema: {
     cores?: Record<string, string>;
     fundo?: {cor?: string; imagem?: string; escurecer?: number};
@@ -70,16 +72,35 @@ export const Temas = {
       // guardado estragado: fica o padrão
     }
   },
-  async galeria(): Promise<{id: string; nome: string; autor: string}[]> {
+  async galeria(): Promise<{id: string; nome: string; autor: string; sha256?: string; marca?: string}[]> {
     const r = await fetch(`${CONTA_API}/v1/temas`);
     if (!r.ok) throw new Error('galeria');
     return (await r.json()).temas ?? [];
   },
-  async aplicar(id: string) {
+  /**
+   * O tema em uso se atualiza sozinho: confere ao abrir e a cada 15 minutos.
+   * Sem rede ou fora da galeria: fica o que está.
+   */
+  vigiar(): () => void {
+    const conferir = () => void Temas.conferir().catch(() => undefined);
+    conferir();
+    const t = setInterval(conferir, 15 * 60 * 1000);
+    return () => clearInterval(t);
+  },
+  async conferir() {
+    const meu = atual;
+    if (!meu) return;
+    const t = (await Temas.galeria()).find((x) => x.id === meu.id);
+    const novo = t?.marca ?? t?.sha256;
+    // Trocou de tema enquanto perguntava: a escolha da pessoa vale.
+    if (novo && novo !== (meu.marca ?? meu.sha) && atual === meu) await Temas.aplicar(meu.id, () => atual === meu);
+  },
+  async aplicar(id: string, aindaVale: () => boolean = () => true) {
     const r = await fetch(`${CONTA_API}/v1/temas/${encodeURIComponent(id)}/aparelho?app=vega`);
     if (!r.ok) throw new Error('tema');
     const j = await r.json();
-    const novo: TemaAparelho = {id: j.id, sha: j.sha, tema: j.tema};
+    if (!aindaVale()) return;
+    const novo: TemaAparelho = {id: j.id, sha: j.sha, marca: j.marca, tema: j.tema};
     await armazem.gravar(CHAVE, JSON.stringify(novo));
     usar(novo);
   },

@@ -62,10 +62,24 @@ export const App = () => {
 
   const [geracao, setGeracao] = useState(Temas.geracao);
   useEffect(() => {
-    const parar = Temas.aoMudar(() => setGeracao(Temas.geracao));
-    void Temas.carregar();
-    return parar;
+    // Refazer a tela pararia o vídeo ou a rádio: com algo tocando (ou digitando na busca), o tema novo espera.
+    const parar = Temas.aoMudar(() => {
+      if (!tocando.current) setGeracao(Temas.geracao);
+    });
+    let pararDeVigiar = () => {};
+    void Temas.carregar().then(() => {
+      pararDeVigiar = Temas.vigiar();
+    });
+    return () => {
+      parar();
+      pararDeVigiar();
+    };
   }, []);
+  const tocando = useRef(false);
+  tocando.current = !!video || aba === 'buscar' || aba === 'aovivo' || (aba === 'radios' && radioCheia);
+  useEffect(() => {
+    if (!tocando.current) setGeracao(Temas.geracao);
+  }, [video, aba, radioCheia]);
 
   // Saimo Connect: o celular manda abrir telas, sintonizar, voltar e ir ao início.
   const vivo = useRef({aba, ficha, video});
