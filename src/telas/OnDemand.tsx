@@ -1,7 +1,8 @@
 import {folha} from '../tema_saimo/folha';
 import React, {memo, useCallback, useEffect, useRef, useState} from 'react';
 import {ActivityIndicator, FlatList, Image, StyleSheet, Text, View} from 'react-native';
-import {Capa, LARGURA_CAPA} from '../componentes/Capa';
+import {tamanhoDaCapa} from '../tema_saimo/disposicao';
+import {Capa, larguraDaCapa} from '../componentes/Capa';
 import {Degrade} from '../componentes/Degrade';
 import {ListaVod, Titulo} from '../core/listaVod';
 import {MinhasListas} from '../core/minhasListas';
@@ -20,7 +21,7 @@ import {cores, dp} from '../tema';
  */
 
 const POR_FILEIRA = 150;
-const ALTURA_FILEIRA = dp(300);
+const alturaDaFileira = () => tamanhoDaCapa().fileira;
 
 export interface Escolha {
   titulo: Titulo;
@@ -87,7 +88,7 @@ const Destaque = () => {
 const LinhaDeCapas = memo(({fileira, linha, aoEscolher}: {fileira: Fileira; linha: number; aoEscolher: (e: Escolha) => void}) => {
   const inicial = linha === lembrado.linha ? Math.min(lembrado.coluna, fileira.itens.length - 1) : -1;
   return (
-    <View style={estilos.fileira}>
+    <View style={{height: alturaDaFileira()}}>
       <Text numberOfLines={1} style={estilos.fileiraNome}>
         {fileira.nome}
       </Text>
@@ -99,7 +100,7 @@ const LinhaDeCapas = memo(({fileira, linha, aoEscolher}: {fileira: Fileira; linh
         maxToRenderPerBatch={8}
         windowSize={5}
         initialScrollIndex={inicial > 3 ? inicial - 1 : undefined}
-        getItemLayout={(_, i) => ({length: LARGURA_CAPA, offset: LARGURA_CAPA * i, index: i})}
+        getItemLayout={(_, i) => ({length: larguraDaCapa(), offset: larguraDaCapa() * i, index: i})}
         showsHorizontalScrollIndicator={false}
         renderItem={({item, index}) => (
           <Capa
@@ -248,7 +249,7 @@ export const OnDemand = ({aoEscolher}: {aoEscolher: (e: Escolha) => void}) => {
         maxToRenderPerBatch={2}
         windowSize={5}
         initialScrollIndex={linhaInicial > 0 ? linhaInicial : undefined}
-        getItemLayout={(_, i) => ({length: ALTURA_FILEIRA, offset: ALTURA_FILEIRA * i, index: i})}
+        getItemLayout={(_, i) => ({length: alturaDaFileira(), offset: alturaDaFileira() * i, index: i})}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={estilos.filas}
         renderItem={({item, index}) => <LinhaDeCapas fileira={item} linha={index} aoEscolher={escolher} />}
@@ -269,7 +270,6 @@ const estilos = folha({
   meta: {marginTop: dp(4), color: cores.acento, fontSize: dp(17)},
   sinopse: {marginTop: dp(8), color: 'rgba(255,255,255,0.85)', fontSize: dp(16), lineHeight: dp(22)},
   filas: {paddingLeft: dp(30), paddingBottom: dp(120)},
-  fileira: {height: ALTURA_FILEIRA},
   fileiraNome: {marginLeft: dp(14), marginTop: dp(6), color: cores.texto, fontSize: dp(20), fontWeight: '500'},
   vazio: {marginTop: dp(120), marginHorizontal: dp(140), color: cores.texto, fontSize: dp(24), lineHeight: dp(34), textAlign: 'center'},
 });

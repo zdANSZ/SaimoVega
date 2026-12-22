@@ -1,3 +1,4 @@
+import {lugarDoMenu} from './tema_saimo/disposicao';
 import {folha} from './tema_saimo/folha';
 import {arquivo, Temas} from './tema_saimo/loja';
 import {EfeitosDoTema} from './tema_saimo/Efeitos';
@@ -220,13 +221,19 @@ export const App = () => {
       <StatusBar hidden />
       {escurecer > 0 ? <View style={[StyleSheet.absoluteFill, {backgroundColor: `rgba(0,0,0,${escurecer})`}]} /> : null}
       {/* Rádio tocando em tela cheia: some o menu, a tela da rádio continua a mesma (não reinicia). */}
-      {aba === 'radios' && radioCheia ? null : <BarraDoTopo aba={aba} aoEscolher={setAba} relogio={relogio} />}
-      {pronto ? <View style={estilos.conteudo}>{tela()}</View> : null}
+      {/* O tema pode pôr o menu em qualquer beirada: ele e a tela dividem o espaço, um nunca cobre o outro. */}
+      <View style={{flex: 1, flexDirection: direcaoDoMenu()}}>
+        {aba === 'radios' && radioCheia ? null : <BarraDoTopo aba={aba} aoEscolher={setAba} relogio={relogio} />}
+        {pronto ? <View style={estilos.conteudo}>{tela()}</View> : null}
+      </View>
       <EfeitosDoTema />
       <PainelRaiz />
     </ImageBackground>
   );
 };
+
+const direcaoDoMenu = () =>
+  ({topo: 'column', baixo: 'column-reverse', esquerda: 'row', direita: 'row-reverse'} as const)[lugarDoMenu()?.beirada ?? 'topo'];
 
 const estilos = folha({
   app: {flex: 1, backgroundColor: cores.fundo},

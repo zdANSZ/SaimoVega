@@ -8,6 +8,7 @@ import {Icone, NomeIcone} from './Icone';
 import ICONES from '../icones.json';
 import {cores, dp} from '../tema';
 import {LOJA} from '../versao';
+import {FundoDoTema, LugarDoMenu, lugarDoMenu} from '../tema_saimo/disposicao';
 import {AvatarDoPerfil} from '../telas/PerfisTela';
 
 export type Aba =
@@ -61,6 +62,19 @@ function abasDoTema(): ItemAba[] {
     .map((x) => x.a);
 }
 
+/** Ajustes de uma aba quando o tema muda o menu de lugar. */
+function formaDaAba(l: LugarDoMenu | null) {
+  if (!l) return null;
+  const em = l.eixo === 'vertical';
+  return {
+    paddingVertical: dp(em ? 5 * l.escala : 6 * l.escala),
+    paddingHorizontal: dp(em ? 10 : 8),
+    marginRight: em ? 0 : dp(l.espacamento),
+    marginBottom: em ? dp(l.espacamento) : 0,
+    ...(em ? {alignSelf: 'stretch' as const, justifyContent: l.estilo === 'icones' ? ('center' as const) : ('flex-start' as const)} : null),
+  };
+}
+
 const AbaDoMenu = ({
   chave,
   rotulo,
@@ -82,7 +96,11 @@ const AbaDoMenu = ({
   const cor = foco ? cores.fundo : cores.texto;
   const meu = useRef<View>(null);
   const figura = iconeDoTema(chave);
-  const lado = soIcone ? dp(21) : dp(17);
+  const l = lugarDoMenu();
+  const k = l?.escala ?? 1;
+  const lado = (soIcone ? dp(21) : dp(17)) * k;
+  const semIcone = l?.estilo === 'texto' && !soIcone;
+  const semTexto = soIcone || l?.estilo === 'icones';
   return (
     <Pressable
       ref={meu}
@@ -95,9 +113,9 @@ const AbaDoMenu = ({
         estourarEm(meu.current);
         aoEscolher();
       }}
-      style={[estilos.aba, atual && estilos.abaAtual, foco && estilos.abaFoco]}>
+      style={[estilos.aba, formaDaAba(l), atual && estilos.abaAtual, foco && estilos.abaFoco]}>
       <Acumulo em="menu" />
-      {figura ? (
+      {semIcone ? null : figura ? (
         // O Vega não pinta imagem da rede (tintColor some com ela): vai como veio,
         // num disco escuro quando o foco deixa o fundo claro.
         <View style={[{width: lado, height: lado, borderRadius: lado}, foco && {backgroundColor: cores.fundo}]}>
@@ -106,7 +124,11 @@ const AbaDoMenu = ({
       ) : (
         <Icone nome={materialDoTema(chave) ?? icone} tamanho={lado} cor={cor} />
       )}
-      {soIcone ? null : <Text style={[estilos.abaTexto, {color: cor}]}>{textoDoTema(chave, rotulo)}</Text>}
+      {semTexto ? null : (
+        <Text numberOfLines={1} style={[estilos.abaTexto, {color: cor, fontSize: dp(15 * k)}, semIcone && {marginLeft: 0}]}>
+          {textoDoTema(chave, rotulo)}
+        </Text>
+      )}
     </Pressable>
   );
 };
@@ -142,9 +164,9 @@ const AbaApoie = ({aoEscolher}: {aoEscolher: () => void}) => {
       onBlur={() => setFoco(false)}
       onPress={aoEscolher}>
       <Animated.View
-        style={[estilos.aba, {backgroundColor: foco ? cores.texto : fundo, transform: [{scale: foco ? 1 : pulso}]}]}>
+        style={[estilos.aba, formaDaAba(lugarDoMenu()), {backgroundColor: foco ? cores.texto : fundo, transform: [{scale: foco ? 1 : pulso}]}]}>
         <Icone nome="favorite" tamanho={dp(17)} cor={cor} />
-        <Text style={[estilos.abaTexto, {color: cor}]}>Apoie</Text>
+        {lugarDoMenu()?.estilo === 'icones' ? null : <Text style={[estilos.abaTexto, {color: cor}]}>Apoie</Text>}
       </Animated.View>
     </Pressable>
   );
@@ -159,16 +181,39 @@ interface Props {
 /** O menu do topo do TV Box: avatar do perfil, as abas e o relógio. */
 export const BarraDoTopo = ({aba, aoEscolher, relogio}: Props) => {
   const [focoPerfil, setFocoPerfil] = useState(false);
+  const l = lugarDoMenu();
+  const em = l?.eixo === 'vertical';
+  const alinhar = l ? ({inicio: 'flex-start', centro: 'center', fim: 'flex-end'} as const)[l.alinhamento] : 'flex-start';
+  // Caixa solta: do tamanho das abas, alinhada na beirada; presa: a beirada toda.
+  const caixa = l && {
+    flexDirection: em ? ('column' as const) : ('row' as const),
+    margin: dp(l.margem),
+    paddingLeft: dp(em ? 8 : l.flutuante ? 14 : 40),
+    paddingRight: dp(em ? 8 : l.flutuante ? 14 : 40),
+    paddingTop: dp(em ? 12 : l.flutuante ? 6 : l.beirada === 'topo' ? 16 : 6),
+    paddingBottom: dp(em ? 12 : l.flutuante ? 6 : l.beirada === 'topo' ? 6 : 14),
+    borderRadius: dp(l.cantos),
+    borderWidth: dp(l.borda.largura),
+    borderColor: l.borda.cor,
+    ...(l.flutuante ? {alignSelf: alinhar} : null),
+  };
+  const grupo = l && {
+    flexDirection: em ? ('column' as const) : ('row' as const),
+    ...(l.flutuante ? {flex: 0, flexGrow: 0, flexShrink: 1} : {flex: 1}),
+    justifyContent: alinhar,
+    ...(em ? {alignItems: 'center' as const} : null),
+  };
   return (
-    <View style={estilos.barra}>
-      <TVFocusGuideView autoFocus style={estilos.abas}>
+    <View style={[estilos.barra, caixa]}>
+      {l ? <FundoDoTema cor={l.fundo} raio={dp(Math.max(0, l.cantos - l.borda.largura))} /> : null}
+      <TVFocusGuideView autoFocus style={[estilos.abas, grupo]}>
       <Pressable
         role="button"
         aria-label="Trocar de perfil"
         onFocus={() => setFocoPerfil(true)}
         onBlur={() => setFocoPerfil(false)}
         onPress={() => aoEscolher('perfil')}
-        style={[estilos.perfil, focoPerfil && estilos.perfilFoco]}>
+        style={[estilos.perfil, em && {marginRight: 0, marginBottom: dp(6)}, focoPerfil && estilos.perfilFoco]}>
         <AvatarDoPerfil tamanho={dp(24)} />
       </Pressable>
         {abasDoTema().map((a) =>
@@ -188,7 +233,7 @@ export const BarraDoTopo = ({aba, aoEscolher, relogio}: Props) => {
           ),
         )}
       </TVFocusGuideView>
-      <Text style={estilos.relogio}>{relogio}</Text>
+      <Text style={[estilos.relogio, em && {marginLeft: 0, marginTop: dp(8), alignSelf: 'center'}]}>{relogio}</Text>
     </View>
   );
 };

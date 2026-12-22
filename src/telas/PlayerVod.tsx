@@ -7,6 +7,7 @@ import {Degrade} from '../componentes/Degrade';
 import {Icone} from '../componentes/Icone';
 import {Episodio, Temporada} from '../core/listaVod';
 import {Progresso, tempo} from '../core/progresso';
+import {BarraDoTema, barraDeFilmes, textosDoTempo} from '../tema_saimo/disposicao';
 import {fontesDoEpisodioDeAddon} from '../core/vodAddons';
 import {aoComando} from '../core/connect';
 import {cores, dp} from '../tema';
@@ -274,6 +275,9 @@ export const PlayerVod = ({pedido: inicial, aoSair}: {pedido: PedidoDeVideo; aoS
 
   const mostrado = alvo ?? pos;
   const fracao = dur > 0 ? Math.min(1, Math.max(0, mostrado / dur)) : 0;
+  // Barra do tema (seção 13.3 do guia); sem ela, a de sempre.
+  const doTema = barraDeFilmes();
+  const tempos = doTema ? textosDoTempo(doTema, mostrado, dur, tempo) : ['', ''];
 
   return (
     <View style={estilos.tela}>
@@ -330,7 +334,10 @@ export const PlayerVod = ({pedido: inicial, aoSair}: {pedido: PedidoDeVideo; aoS
                 {subtitulo}
               </Text>
             ) : null}
-            <View style={estilos.linhaTempo}>
+            {doTema ? (
+              <BarraDoTema b={doTema} fracao={fracao} esquerda={tempos[0]} direita={tempos[1]} />
+            ) : null}
+            <View style={[estilos.linhaTempo, doTema && estilos.escondida]}>
               <Icone nome={pausado ? 'play' : 'pause'} tamanho={dp(26)} cor={'#ffffff'} />
               <Text style={estilos.tempo}>{tempo(mostrado)}</Text>
               <View style={estilos.trilho}>
@@ -359,6 +366,7 @@ const estilos = StyleSheet.create({
   titulo: {color: '#ffffff', fontSize: dp(26), fontWeight: '500'},
   subtitulo: {marginTop: dp(2), color: cores.acento, fontSize: dp(16)},
   linhaTempo: {flexDirection: 'row', alignItems: 'center', marginTop: dp(14)},
+  escondida: {display: 'none'},
   tempo: {width: dp(86), color: '#ffffff', fontSize: dp(15), textAlign: 'center'},
   trilho: {flex: 1, height: dp(5), borderRadius: dp(3), backgroundColor: 'rgba(255,255,255,0.3)'},
   progresso: {height: dp(5), borderRadius: dp(3), backgroundColor: cores.acento},

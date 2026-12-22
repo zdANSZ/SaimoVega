@@ -22,11 +22,11 @@ beforeEach(() => {
   ativos = 0;
   maxAtivos = 0;
   pedidos.length = 0;
-  (global as any).fetch = jest.fn(async (url: string) => {
+  (globalThis as any).fetch = jest.fn(async (url: string) => {
     pedidos.push(url);
     ativos++;
     maxAtivos = Math.max(maxAtivos, ativos);
-    await new Promise((r) => setTimeout(r, 1));
+    await new Promise<void>((r) => setTimeout(() => r(), 1));
     ativos--;
     throw new Error('recusou'); // ninguém é o celular
   });
@@ -77,5 +77,23 @@ test('pedir a rede inteira durante a procura leve espera e varre', async () => {
   const inteira = c.procurar(true);
   expect(await leve).toBe(false);
   expect(await inteira).toBe(false);
+  expect(pedidos.length).toBe(253);
+});
+
+test('com vídeo tocando não varre sozinha; passado o tempo, varre de novo', async () => {
+  const c = novoConnect();
+  delete guardado['saimo-connect-celular'];
+  let tocando = true;
+  c.informarTela(() => ({mode: 'live', playing: tocando, screen: 'player'}));
+  await c.procurar();
+  expect(pedidos.length).toBe(0);
+  tocando = false;
+  await c.procurar();
+  expect(pedidos.length).toBe(253);
+  pedidos.length = 0;
+  const agora = Date.now();
+  const relogio = jest.spyOn(Date, 'now').mockReturnValue(agora + 11 * 60_000);
+  await c.procurar();
+  relogio.mockRestore();
   expect(pedidos.length).toBe(253);
 });

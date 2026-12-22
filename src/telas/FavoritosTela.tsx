@@ -1,7 +1,7 @@
 import {folha} from '../tema_saimo/folha';
 import React, {useEffect, useState} from 'react';
 import {FlatList, Pressable, ScrollView, Text, View} from 'react-native';
-import {Capa, LARGURA_CAPA} from '../componentes/Capa';
+import {Capa, larguraDaCapa} from '../componentes/Capa';
 import {Favoritos, TituloFavorito} from '../core/favoritos';
 import {ListaVod, Titulo} from '../core/listaVod';
 import {titulosDoSaimo} from '../core/acervoSaimo';
@@ -82,7 +82,7 @@ export const FavoritosTela = ({aoAbrirCanal, aoEscolher}: {aoAbrirCanal: (nome: 
             horizontal
             data={titulos}
             keyExtractor={(t) => `${t.serie}-${t.titulo}`}
-            getItemLayout={(_, i) => ({length: LARGURA_CAPA, offset: LARGURA_CAPA * i, index: i})}
+            getItemLayout={(_, i) => ({length: larguraDaCapa(), offset: larguraDaCapa() * i, index: i})}
             showsHorizontalScrollIndicator={false}
             renderItem={({item, index}) => (
               <Capa titulo={item.titulo} capa={item.capa} focoInicial={!canais.length && index === 0} aoEscolher={() => abrir(item)} />

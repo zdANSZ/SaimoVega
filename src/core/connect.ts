@@ -24,6 +24,9 @@ const LOTE = 8;
 const PRAZO_SONDA_MS = 1000;
 // Na abertura o app ainda está baixando listas: a varredura espera um pouco.
 const ESPERA_INICIAL_MS = 20_000;
+// Sozinha, a rede inteira no máximo a cada 10 minutos, e nunca com vídeo tocando:
+// assim um celular novo, ou que mudou de IP, ainda é achado sem abrir a tela do Connect.
+const VARREDURA_CADA_MS = 10 * 60_000;
 
 type Msg = Record<string, any> & {t?: string};
 
@@ -191,15 +194,15 @@ async function tentarUltimo(): Promise<boolean> {
   return false;
 }
 
-let varreduraFeita = false;
+let ultimaVarredura = 0;
 let varredura = 0;
 
 let emCurso: Promise<boolean> | null = null;
 
 /**
- * Procura o celular. O último usado é tentado sempre. A rede inteira (/24) só
- * uma vez por abertura do app, sozinha, ou quando a pessoa pede (tela do
- * Connect). Antes eram os 254 endereços, 32 de cada vez, a cada minuto: o log
+ * Procura o celular. O último usado é tentado sempre. A rede inteira (/24),
+ * sozinha, só de tempos em tempos e sem vídeo tocando, ou quando a pessoa pede
+ * (tela do Connect). Antes eram os 254 endereços, 32 de cada vez, a cada minuto: o log
  * enchia de "CURL Error code 7" e a varredura disputava a rede e a thread com
  * as listas e o vídeo.
  */
@@ -224,8 +227,8 @@ async function procurarAgora(redeInteira: boolean): Promise<boolean> {
   const esta = ++varredura;
   try {
     if (await tentarUltimo()) return true;
-    if (!redeInteira && varreduraFeita) return false;
-    varreduraFeita = true;
+    if (!redeInteira && (lerTela().playing || (ultimaVarredura && Date.now() - ultimaVarredura < VARREDURA_CADA_MS))) return false;
+    ultimaVarredura = Date.now();
     const ip = await meuIp();
     mudar({meuIp: ip});
     if (!ip) return false;
@@ -234,6 +237,8 @@ async function procurarAgora(redeInteira: boolean): Promise<boolean> {
     let achado: string | null = null;
     for (let i = 0; i < candidatos.length && !achado; i += LOTE) {
       if (esta !== varredura) return false; // desligado no meio
+      if (ws) return true; // a pessoa ligou pelo IP enquanto procurava
+      if (!redeInteira && lerTela().playing) return false; // começou um vídeo: a rede é dele
       const lote = candidatos.slice(i, i + LOTE);
       const r = await Promise.all(lote.map(async (c) => ((await ehCelular(c, PRAZO_SONDA_MS)) ? c : null)));
       achado = r.find(Boolean) ?? null;
@@ -245,7 +250,7 @@ async function procurarAgora(redeInteira: boolean): Promise<boolean> {
     return false;
   } finally {
     mudar({procurando: false});
-    // Daqui para a frente, a cada minuto, só o último celular (um pedido).
+    // A cada minuto, só o último celular (um pedido).
     if (!ws) espera = setTimeout(() => void procurar(), REPROCURA_MS);
   }
 }
@@ -275,7 +280,7 @@ export function desligar() {
 }
 
 let iniciado = false;
-/** Na abertura do app: tenta o último celular na hora; a rede inteira, uma vez, depois de 20 s. */
+/** Na abertura do app: tenta o último celular na hora; a rede inteira, depois de 20 s. */
 export async function iniciarConnect() {
   if (iniciado) return;
   iniciado = true;

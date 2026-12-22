@@ -2,7 +2,7 @@ import {folha} from '../tema_saimo/folha';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {FlatList, Pressable, ScrollView, Text, View} from 'react-native';
 import {Campo} from '../componentes/Controles';
-import {Capa, LARGURA_CAPA} from '../componentes/Capa';
+import {Capa, larguraDaCapa} from '../componentes/Capa';
 import {Canal, MinhasListas} from '../core/minhasListas';
 import {canaisDoSaimo} from '../core/canaisSaimo';
 import {ListaVod, Titulo} from '../core/listaVod';
@@ -128,7 +128,7 @@ export const BuscaTela = ({aoAbrirCanal, aoEscolher}: {aoAbrirCanal: (nome: stri
             horizontal
             data={achadosTitulos}
             keyExtractor={(t) => t.id}
-            getItemLayout={(_, i) => ({length: LARGURA_CAPA, offset: LARGURA_CAPA * i, index: i})}
+            getItemLayout={(_, i) => ({length: larguraDaCapa(), offset: larguraDaCapa() * i, index: i})}
             showsHorizontalScrollIndicator={false}
             renderItem={({item}) => <Capa titulo={item.titulo} capa={item.capa} aoEscolher={() => aoEscolher(item)} />}
           />

@@ -15,13 +15,19 @@ fundo é o `fundo_app.jpg` do TV Box.
 
 Cada canal abre na última fonte que você assistiu nele (a que tocou ou a que você escolheu), por perfil. Guardada pelo endereço, não pelo número; se ela saiu do catálogo, volta à primeira. Se ela não abrir, a troca automática passa pelas outras, dando a volta. `src/core/fonteDoCanal.ts`.
 
+## Saimo Connect: procura leve do celular
+
+`src/core/connect.ts`: a cada minuto a TV tenta só o último celular usado. A rede inteira é procurada 20 s depois
+de abrir o app, a cada 10 min se não houver vídeo tocando, e sempre que a tela "Controlar pelo celular" é aberta
+(8 endereços por vez). Testes em `test/connect.spec.ts`.
+
 ## Ambiente
 - O SDK não aceita caminho com espaço ("SSD 1TB"). Tudo fica numa imagem no SSD,
   `DEV/VegaDev/VegaDev.sparsebundle`, montada em `/Volumes/VegaDev`
   (`hdiutil attach "/Volumes/SSD 1TB/DEV/VegaDev/VegaDev.sparsebundle"`).
   `~/vega` aponta para `/Volumes/VegaDev/vega`; o projeto real está em
   `/Volumes/VegaDev/SaimoVega` (atalho em `DEV/Saimo/SaimoVega`).
-- `source ~/vega/env` antes dos comandos `vega`.
+- `export PATH="/Volumes/VegaDev/vega/bin:$PATH"` antes dos comandos `vega` e do `npm run build:release`.
 
 ## Rodar
 - `npm run build:debug` e `vega run-app build/aarch64-debug/saimovega_aarch64.vpkg br.com.saimo.vega.main -d VirtualDevice`
@@ -153,3 +159,5 @@ O watchdog do Vega fecha o app se a thread do JS ficar uns 10 s ocupada. Regra: 
 
 Ajustes › Aparência › Temas. O Vega pede ao servidor da conta o tema já resolvido (`/v1/temas/:id/aparelho?app=vega`): cores (`tema_saimo/folha.ts` no lugar do `StyleSheet.create`), fundo, menu (ordem, esconder, textos, ícones), efeitos de fundo, passante, estouro ao escolher e neve nos cartões. Nada por cima de vídeo. Limite de 45 partículas por efeito. Sem vídeo de fundo, sons e fontes do tema.
 
+**Interface pelo tema**: `src/tema_saimo/disposicao.tsx` põe o menu na beirada ou no canto e dá as medidas
+dos cartões; as barras do tema valem no player de filmes e séries.
