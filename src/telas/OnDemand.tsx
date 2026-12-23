@@ -1,6 +1,7 @@
+import {fileirasDoTema} from '../tema_saimo/fileiras';
 import {folha} from '../tema_saimo/folha';
 import React, {memo, useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, FlatList, StyleSheet, Text, View} from 'react-native';
+import {ActivityIndicator, FlatList, Text, View} from 'react-native';
 import {tamanhoDaCapa} from '../tema_saimo/disposicao';
 import {Capa, larguraDaCapa} from '../componentes/Capa';
 import {useFundoDaTela} from '../componentes/FundoDaTela';
@@ -198,7 +199,7 @@ export const OnDemand = ({aoEscolher}: {aoEscolher: (e: Escolha) => void}) => {
     }
     fimMontar({ok: true, fileiras: novas.length});
     if (montada.current) fimDesenho.current = medir('od-desenho', {fileiras: novas.length});
-    setFileiras(novas);
+    setFileiras(fileirasDoTema(novas));
   }, []);
 
   useEffect(() => {

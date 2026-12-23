@@ -15,7 +15,10 @@ import {canaisDosAddons, ehCanalDeAddon, resolverCanalDeAddon} from '../comparti
 import {separarPorLista, OpcaoDeLista} from '../compartilhado/filtroDeLista';
 import {FonteDoCanal} from '../core/fonteDoCanal';
 import {armazem} from '../core/armazem';
-import {cores, dp} from '../tema';
+import {cores, dp, s} from '../tema';
+import type {Aba} from '../componentes/BarraDoTopo';
+import {FundoDosPaineis, PaineisDoAoVivo, paineisAoVivo} from './PaineisAoVivo';
+import {Guia} from '../core/guia';
 import {barraAoVivo, PainelDaBarra, SeloAoVivo} from '../tema_saimo/disposicao';
 
 /**
@@ -72,7 +75,7 @@ const LinhaCanal = ({
   );
 };
 
-export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial?: string}) => {
+export const AoVivo = ({aoSair, aoIrPara, canalInicial}: {aoSair: () => void; aoIrPara: (aba: Aba) => void; canalInicial?: string}) => {
   /** Canal pedido pelos Favoritos: só na abertura. */
   const inicial = useRef(canalInicial);
   const [todos, setTodos] = useState<Canal[] | null>(null);
@@ -194,6 +197,12 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
     if (i < 0) abrirNaLembrada(visiveis[0]);
   };
 
+  const paineis = paineisAoVivo();
+  const comPaineis = !!paineis;
+  useEffect(() => {
+    if (comPaineis) void Guia.carregar();
+  }, [comPaineis]);
+
   useTVEventHandler((e) => {
     if (e.eventKeyAction !== 0 || lista) return;
     switch (e.eventType) {
@@ -204,6 +213,10 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
       case 'down':
       case 'channel_down':
         sintonizar(indice + 1);
+        break;
+      case 'left':
+        // Tema com o Ao vivo em painéis: a seta para a esquerda abre todos eles.
+        if (paineis) setLista(true);
         break;
       case 'info':
         mostrarBanner();
@@ -316,6 +329,9 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
 
   return (
     <View style={estilos.tela}>
+      {paineis && lista ? <FundoDosPaineis t={paineis} /> : null}
+      {/* A mesma caixa muda de tamanho: o vídeo não recomeça ao abrir ou fechar os painéis. */}
+      <View key="video" style={paineis && lista ? {position: 'absolute', left: s(paineis.janela.x), top: s(paineis.janela.y), width: s(paineis.janela.w), height: s(paineis.janela.h)} : StyleSheet.absoluteFill}>
       <Player
         url={url}
         recarga={recarga}
@@ -326,6 +342,7 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
           if (canal) FonteDoCanal.guardar(canal, fonte);
         }}
       />
+      </View>
 
       {/* Sem nada focável na tela o OK não chega como "select": este alvo de
           tela cheia, invisível, recebe o foco e abre a lista no OK. */}
@@ -376,7 +393,21 @@ export const AoVivo = ({aoSair, canalInicial}: {aoSair: () => void; canalInicial
         </View>
       ) : null}
 
-      {lista ? (
+      {lista && paineis ? (
+        <PaineisDoAoVivo
+          t={paineis}
+          canais={canais}
+          indice={indice}
+          pilula={filtro && filtro.opcoes.length > 0 ? `Lista: ${filtro.opcoes.find((o) => o.id === filtro.escolha)?.nome ?? 'Todas'}` : null}
+          aoTrocarLista={proximaLista}
+          aoEscolher={(i) => {
+            sintonizar(i);
+            setLista(false);
+          }}
+          aoFechar={() => setLista(false)}
+          aoIrPara={(a) => (a === 'aovivo' ? setLista(false) : aoIrPara(a))}
+        />
+      ) : lista ? (
         <TVFocusGuideView style={estilos.lista} trapFocusUp trapFocusDown trapFocusLeft trapFocusRight>
           <Degrade cores={['#060810fa', '#060810f5', '#06081000']} angulo={0} />
           <View style={estilos.listaCabeca}>

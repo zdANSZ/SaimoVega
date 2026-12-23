@@ -4,7 +4,7 @@
  */
 import {armazem} from '../core/armazem';
 import {CONTA_API} from '../core/conta';
-import {pintar} from './folha';
+import {Foco, pintar} from './folha';
 
 const CHAVE = 'saimo_tema';
 
@@ -29,6 +29,7 @@ export interface TemaAparelho {
   marca?: string;
   tema: {
     cores?: Record<string, string>;
+    foco?: Foco;
     fundo?: {cor?: string; imagem?: string; escurecer?: number};
     layout?: {menu?: {ocultar?: string[]; ordem?: string[]}};
     icones?: {estilo?: string; mapa?: Record<string, string | {arquivo?: string; material?: string}>};
@@ -46,7 +47,7 @@ const ouvintes = new Set<() => void>();
 function usar(novo: TemaAparelho | null) {
   atual = novo;
   geracao += 1;
-  pintar(novo?.tema.cores);
+  pintar(novo?.tema.cores, novo?.tema.foco);
   ouvintes.forEach((f) => f());
 }
 

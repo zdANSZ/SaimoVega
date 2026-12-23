@@ -2,6 +2,7 @@ import {folha} from '../tema_saimo/folha';
 import {Acumulo, estourarEm} from '../tema_saimo/Efeitos';
 import React, {memo, useRef, useState} from 'react';
 import {Image, Pressable, StyleSheet, Text, View} from 'react-native';
+import {useImagemDoCartao} from '../core/fundos';
 import {cores, dp} from '../tema';
 import {FundoDoTema, medida, tamanhoDaCapa} from '../tema_saimo/disposicao';
 
@@ -29,6 +30,7 @@ export const Capa = memo(({titulo, capa, progresso, focoInicial, aoFocar, aoEsco
   // Tema com cartões próprios: forma, tamanho, caixa e lugar do nome.
   const m = medida();
   const t = m ? tamanhoDaCapa() : null;
+  const imagem = useImagemDoCartao(capa, m?.razao);
   const raio = m ? (m.circulo ? dp(999) : dp(m.cantos ?? 10)) : dp(10);
   const raioCaixa = m ? dp((m.cantos ?? 10) + m.cartao.preenchimento + 4) : 0;
   const caixa = m && t ? {
@@ -55,8 +57,8 @@ export const Capa = memo(({titulo, capa, progresso, focoInicial, aoFocar, aoEsco
       {m && !foco ? <FundoDoTema cor={m.cartao.fundo} raio={Math.max(0, raioCaixa - dp(3))} /> : null}
       <View style={[estilos.poster, t && {height: t.altura, borderRadius: raio}]}>
         <Text style={estilos.inicial}>{inicial}</Text>
-        {capa && !falhou ? (
-          <Image source={{uri: capa}} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setFalhou(true)} />
+        {imagem && !falhou ? (
+          <Image source={{uri: imagem}} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setFalhou(true)} />
         ) : null}
         {m?.titulo === 'sobre' ? (
           <View style={estilos.sobre}>

@@ -220,6 +220,10 @@ export const App = () => {
         <StatusBar hidden />
         <AoVivo
           canalInicial={canalInicial}
+          aoIrPara={(destino) => {
+            setCanalInicial(undefined);
+            setAba(destino);
+          }}
           aoSair={() => {
             setCanalInicial(undefined);
             setAba('inicio');

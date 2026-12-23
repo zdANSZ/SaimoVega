@@ -1,7 +1,7 @@
 import {folha} from '../tema_saimo/folha';
 import {iconeDoTema, Temas, textoDoTema} from '../tema_saimo/loja';
 import {estourarEm, Acumulo} from '../tema_saimo/Efeitos';
-import React, {useEffect, useRef, useState} from 'react';
+import React, {createContext, useContext, useEffect, useRef, useState} from 'react';
 import {Animated, Easing, Image, Pressable, Text, View} from 'react-native';
 import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
 import {Icone, NomeIcone} from './Icone';
@@ -62,6 +62,10 @@ function abasDoTema(): ItemAba[] {
     .map((x) => x.a);
 }
 
+/** No Ao vivo em painéis o menu mora num painel: o lugar dele vem de lá, não de `layout.menu`. */
+const Lugar = createContext<LugarDoMenu | null>(null);
+const useLugar = () => useContext(Lugar) ?? lugarDoMenu();
+
 /** Ajustes de uma aba quando o tema muda o menu de lugar. */
 function formaDaAba(l: LugarDoMenu | null) {
   if (!l) return null;
@@ -96,7 +100,7 @@ const AbaDoMenu = ({
   const cor = foco ? cores.fundo : cores.texto;
   const meu = useRef<View>(null);
   const figura = iconeDoTema(chave);
-  const l = lugarDoMenu();
+  const l = useLugar();
   const k = l?.escala ?? 1;
   const lado = (soIcone ? dp(21) : dp(17)) * k;
   const semIcone = l?.estilo === 'texto' && !soIcone;
@@ -138,6 +142,7 @@ const AbaDoMenu = ({
  * como no TV Box. Com foco fica branca, igual às outras.
  */
 const AbaApoie = ({aoEscolher}: {aoEscolher: () => void}) => {
+  const l = useLugar();
   const [foco, setFoco] = useState(false);
   const t = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -164,9 +169,9 @@ const AbaApoie = ({aoEscolher}: {aoEscolher: () => void}) => {
       onBlur={() => setFoco(false)}
       onPress={aoEscolher}>
       <Animated.View
-        style={[estilos.aba, formaDaAba(lugarDoMenu()), {backgroundColor: foco ? cores.texto : fundo, transform: [{scale: foco ? 1 : pulso}]}]}>
+        style={[estilos.aba, formaDaAba(l), {backgroundColor: foco ? cores.texto : fundo, transform: [{scale: foco ? 1 : pulso}]}]}>
         <Icone nome="favorite" tamanho={dp(17)} cor={cor} />
-        {lugarDoMenu()?.estilo === 'icones' ? null : <Text style={[estilos.abaTexto, {color: cor}]}>Apoie</Text>}
+        {l?.estilo === 'icones' ? null : <Text style={[estilos.abaTexto, {color: cor}]}>Apoie</Text>}
       </Animated.View>
     </Pressable>
   );
@@ -176,12 +181,14 @@ interface Props {
   aba: Aba;
   aoEscolher: (aba: Aba) => void;
   relogio: string;
+  /** O menu dentro de um painel do Ao vivo: em pé, com Ajustes no pé e sem relógio. */
+  painel?: LugarDoMenu;
 }
 
 /** O menu do topo do TV Box: avatar do perfil, as abas e o relógio. */
-export const BarraDoTopo = ({aba, aoEscolher, relogio}: Props) => {
+export const BarraDoTopo = ({aba, aoEscolher, relogio, painel}: Props) => {
   const [focoPerfil, setFocoPerfil] = useState(false);
-  const l = lugarDoMenu();
+  const l = painel ?? lugarDoMenu();
   const em = l?.eixo === 'vertical';
   const alinhar = l ? ({inicio: 'flex-start', centro: 'center', fim: 'flex-end'} as const)[l.alinhamento] : 'flex-start';
   // Caixa solta: do tamanho das abas, alinhada na beirada; presa: a beirada toda.
@@ -204,7 +211,8 @@ export const BarraDoTopo = ({aba, aoEscolher, relogio}: Props) => {
     ...(em ? {alignItems: 'center' as const} : null),
   };
   return (
-    <View style={[estilos.barra, caixa]}>
+    <Lugar.Provider value={painel ?? null}>
+    <View style={[estilos.barra, caixa, painel && {flex: 1}]}>
       {l ? <FundoDoTema cor={l.fundo} raio={dp(Math.max(0, l.cantos - l.borda.largura))} /> : null}
       <TVFocusGuideView autoFocus style={[estilos.abas, grupo]}>
       <Pressable
@@ -220,21 +228,24 @@ export const BarraDoTopo = ({aba, aoEscolher, relogio}: Props) => {
           a.id === 'apoie' ? (
             <AbaApoie key={a.id} aoEscolher={() => aoEscolher('apoie')} />
           ) : (
+            <React.Fragment key={a.id}>
+            {painel && a.id === 'ajustes' ? <View style={{flex: 1}} /> : null}
             <AbaDoMenu
-              key={a.id}
               chave={`menu.${secaoDe(a.id)}`}
               rotulo={a.rotulo}
               icone={a.icone}
               soIcone={a.soIcone}
               atual={a.id === aba}
-              focoInicial={a.id === aba}
+              focoInicial={!painel && a.id === aba}
               aoEscolher={() => aoEscolher(a.id)}
             />
+            </React.Fragment>
           ),
         )}
       </TVFocusGuideView>
-      <Text style={[estilos.relogio, em && {marginLeft: 0, marginTop: dp(8), alignSelf: 'center'}]}>{relogio}</Text>
+      {painel ? null : <Text style={[estilos.relogio, em && {marginLeft: 0, marginTop: dp(8), alignSelf: 'center'}]}>{relogio}</Text>}
     </View>
+    </Lugar.Provider>
   );
 };
 

@@ -44,7 +44,23 @@ export function recolorir(valor: unknown, mapa: Map<string, string>): unknown {
   return nova ? nova + valor.slice(7) : valor;
 }
 
-export function pintar(tema?: Record<string, string>) {
+export interface Foco {
+  escala?: number;
+  borda?: {largura?: number; cor?: string};
+  fundo?: string | {gradiente: string[]} | null;
+}
+
+/** O foco do tema (seção 13.1 do guia) nos estilos de foco das telas. */
+function comFoco(estilo: Folha, chave: string, foco?: Foco) {
+  if (!foco || !/foco$|focado$/i.test(chave) || /^texto/i.test(chave)) return;
+  if (estilo.borderColor && foco.borda?.cor) estilo.borderColor = foco.borda.cor;
+  // Fundo claro de foco vem com texto escuro: só os véus translúcidos trocam.
+  if (typeof foco.fundo === 'string' && String(estilo.backgroundColor).startsWith('rgba(')) estilo.backgroundColor = foco.fundo;
+  // Linha inteira não aumenta: sairia da lista.
+  if (foco.escala && foco.escala !== 1 && !/linha|ep/i.test(chave)) estilo.transform = [{scale: foco.escala}];
+}
+
+export function pintar(tema?: Record<string, string>, foco?: Foco) {
   const mapa = trocas(tema);
   for (const nome of Object.keys(CORES_DE_SEMPRE) as (keyof typeof cores)[]) {
     cores[nome] = recolorir(CORES_DE_SEMPRE[nome], mapa) as string;
@@ -53,6 +69,7 @@ export function pintar(tema?: Record<string, string>) {
     for (const [chave, estilo] of Object.entries(original)) {
       const novo = {...(estilo as Folha)};
       for (const p of Object.keys(novo)) novo[p] = recolorir(novo[p], mapa);
+      comFoco(novo, chave, foco);
       (viva as Folha)[chave] = novo;
     }
   }
