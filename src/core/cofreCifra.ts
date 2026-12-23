@@ -3,6 +3,7 @@
  * puro: SHA-256, HMAC, AES-256-GCM e gzip. As TVs antigas não têm WebCrypto nem
  * DecompressionStream. O mesmo arquivo vale para Samsung, LG e Fire TV.
  */
+import { type Fim, marcar, medir, medirTrecho, rotuloDaLista, semMedida } from './medicao';
 
 const K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -167,8 +168,18 @@ function ghash(t: Int32Array, y: Int32Array, dados: Uint8Array) {
   }
 }
 
-/** nonce (12) + texto cifrado + etiqueta (16). `null` se não confere. */
-export function abrirGcm(chave: Uint8Array, bytes: Uint8Array, aad: Uint8Array): Uint8Array | null {
+/** Só para a medição: a falta de memória também encerra a etapa. */
+function alocar(tamanho: number, fim: Fim): Uint8Array {
+  try {
+    return new Uint8Array(tamanho);
+  } catch (e) {
+    fim({ ok: false });
+    throw e;
+  }
+}
+
+/** nonce (12) + texto cifrado + etiqueta (16). `null` se não confere. Com `rotulo`, mede as etapas. */
+export function abrirGcm(chave: Uint8Array, bytes: Uint8Array, aad: Uint8Array, rotulo?: string): Uint8Array | null {
   if (bytes.length < 28) return null;
   const w = expandir(chave);
   const cifrado = bytes.subarray(12, bytes.length - 16);
@@ -177,7 +188,9 @@ export function abrirGcm(chave: Uint8Array, bytes: Uint8Array, aad: Uint8Array):
   const t = tabelaGhash(h);
   const y = new Int32Array(4);
   ghash(t, y, aad);
+  const fimGhash = rotulo ? medir('ghash', { lista: rotulo, bytes: cifrado.length }) : semMedida;
   ghash(t, y, cifrado);
+  fimGhash({ ok: true });
   const tam = new Uint8Array(16);
   const v = new DataView(tam.buffer);
   v.setUint32(4, (aad.length * 8) >>> 0);
@@ -194,9 +207,13 @@ export function abrirGcm(chave: Uint8Array, bytes: Uint8Array, aad: Uint8Array):
     const s = 24 - 8 * (i & 3);
     erro |= (((y[i >> 2] >>> s) ^ (chaveFluxo[i >> 2] >>> s)) & 255) ^ bytes[bytes.length - 16 + i];
   }
-  if (erro) return null;
+  if (erro) {
+    if (rotulo) marcar('etiqueta', { lista: rotulo, ok: false });
+    return null;
+  }
 
-  const saida = new Uint8Array(cifrado.length);
+  const fimAes = rotulo ? medir('aes', { lista: rotulo, bytes: cifrado.length }) : semMedida;
+  const saida = alocar(cifrado.length, fimAes);
   for (let o = 0; o < cifrado.length; o += 16) {
     conta[3]++;
     cifrarBloco(w, conta, chaveFluxo);
@@ -204,6 +221,7 @@ export function abrirGcm(chave: Uint8Array, bytes: Uint8Array, aad: Uint8Array):
       saida[o + i] = cifrado[o + i] ^ (chaveFluxo[i >> 2] >>> (24 - 8 * (i & 3)));
     }
   }
+  fimAes({ ok: true });
   return saida;
 }
 
@@ -389,25 +407,53 @@ export function nomeOpaco(chaves: ChavesDasListas, caminho: string): string {
 }
 
 /** `null` se o arquivo foi alterado ou trocado por outro. */
-export function abrirArquivo(chaves: ChavesDasListas, caminho: string, bytes: Uint8Array): Uint8Array | null {
+export function abrirArquivo(chaves: ChavesDasListas, caminho: string, bytes: Uint8Array, rotulo?: string): Uint8Array | null {
   if (!igual(bytes, 0, 'SX1\0')) return null;
-  const gz = abrirGcm(chaves.dados, bytes.subarray(4), utf8(caminho));
-  return gz && descomprimir(gz);
+  const gz = abrirGcm(chaves.dados, bytes.subarray(4), utf8(caminho), rotulo);
+  if (!gz || !rotulo) return gz && descomprimir(gz);
+  const fim = medir('inflate', { lista: rotulo, entrada: gz.length });
+  let claro: Uint8Array | null = null;
+  try {
+    claro = descomprimir(gz);
+    return claro;
+  } finally {
+    fim({ ok: !!claro, saida: claro ? claro.length : 0 });
+  }
 }
 
 // --- pedido --------------------------------------------------------------
 
 interface Resposta { codigo: number; bytes: Uint8Array }
 
-function pedir(url: string, prazoMs: number): Promise<Resposta> {
+function pedir(url: string, prazoMs: number, rotulo = 'outro'): Promise<Resposta> {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
     x.open('GET', url, true);
     x.responseType = 'arraybuffer';
     x.timeout = prazoMs;
-    x.onload = () => resolve({ codigo: x.status || 200, bytes: new Uint8Array((x.response as ArrayBuffer) || new ArrayBuffer(0)) });
-    x.onerror = x.ontimeout = x.onabort = () => reject(new Error('Network request failed'));
-    x.send();
+    const fimDownload = medir('download', { lista: rotulo });
+    x.onload = () => {
+      const codigo = x.status || 200;
+      fimDownload({ ok: true, codigo });
+      // No React Native, ler x.response é que decodifica o Base64, na thread do JS.
+      const bytes = medirTrecho(
+        'base64',
+        { lista: rotulo },
+        () => new Uint8Array((x.response as ArrayBuffer) || new ArrayBuffer(0)),
+        (b) => ({ bytes: b.length }),
+      );
+      resolve({ codigo, bytes });
+    };
+    x.onerror = x.ontimeout = x.onabort = () => {
+      fimDownload({ ok: false });
+      reject(new Error('Network request failed'));
+    };
+    try {
+      x.send();
+    } catch (e) {
+      fimDownload({ ok: false });
+      throw e;
+    }
   });
 }
 
@@ -433,7 +479,7 @@ export function criarCofre(chaveDeste: () => { id: string; chave: Uint8Array } |
     let r: Resposta;
     // Rede fora ou erro do servidor não decide nada: pergunta de novo depois.
     try {
-      r = await pedir(base + 'c/k', 20000);
+      r = await pedir(base + 'c/k', 20000, 'envelope');
     } catch {
       return null;
     }
@@ -452,17 +498,19 @@ export function criarCofre(chaveDeste: () => { id: string; chave: Uint8Array } |
       return null;
     }
     if (!caminho || caminho === 'versao.json' || caminho === 'apoiadores.txt' || caminho.indexOf('c/') === 0) return null;
+    const rotulo = rotuloDaLista(caminho);
     const chaves = await chavesDe(base);
+    marcar('cifrado', { lista: rotulo, sim: !!chaves });
     if (!chaves) return null;
     // A marca de tempo do pedido original segue: fura o cache do mesmo jeito.
     const consulta = url.indexOf('?') >= 0 ? url.slice(url.indexOf('?')) : '';
-    const r = await pedir(base + 'c/' + nomeOpaco(chaves, caminho) + consulta, 60000);
+    const r = await pedir(base + 'c/' + nomeOpaco(chaves, caminho) + consulta, 60000, rotulo);
     const ok = r.codigo >= 200 && r.codigo < 300;
     let texto = '';
     if (ok) {
-      const claro = abrirArquivo(chaves, caminho, r.bytes);
+      const claro = abrirArquivo(chaves, caminho, r.bytes, rotulo);
       if (!claro) throw new Error('Lista alterada ou incompleta');
-      texto = deUtf8(claro);
+      texto = medirTrecho('utf8', { lista: rotulo, bytes: claro.length }, () => deUtf8(claro), (s) => ({ chars: s.length }));
     }
     return {
       ok,

@@ -23,6 +23,10 @@ import type {Titulo} from './core/listaVod';
 import {PainelRaiz} from './componentes/Painel';
 import {cores} from './tema';
 import {iniciarConta} from './core/conta';
+import {iniciarMedicao, marcar} from './core/medicao';
+import {VERSAO} from './versao';
+
+iniciarMedicao(VERSAO);
 
 function horaAgora(): string {
   const d = new Date();
@@ -130,6 +134,9 @@ export const App = () => {
   useEffect(() => {
     avisarEstado();
   }, [aba, ficha, video]);
+  useEffect(() => {
+    marcar('tela', {aba});
+  }, [aba]);
   
   useEffect(() => {
     void iniciarConta();

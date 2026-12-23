@@ -9,22 +9,34 @@ import {ListaVod, Titulo} from '../core/listaVod';
 import {titulosDoSaimo} from '../core/acervoSaimo';
 import {aoComando} from '../core/connect';
 import {emLotes} from '../core/lotes';
+import {marcar, medir, semMedida} from '../core/medicao';
 import {cores, dp} from '../tema';
 
 const semAcento = (s: string) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** Os primeiros `limite` itens cujo nome tem o que foi digitado. */
 /** Os nomes sem acento, feitos em lotes (são dezenas de milhares). null enquanto prepara. */
-function useNomes<T>(itens: T[], nome: (x: T) => string): string[] | null {
+function useNomes<T>(itens: T[], nome: (x: T) => string, tipo: string): string[] | null {
   const [pronto, setPronto] = useState<{de: T[]; nomes: string[]} | null>(null);
   useEffect(() => {
     let vivo = true;
     const nomes: string[] = [];
-    emLotes(itens, (x) => nomes.push(semAcento(nome(x)))).then(() => vivo && setPronto({de: itens, nomes}));
+    // Lista vazia (antes de carregar) não é medida.
+    const fim = itens.length ? medir('busca-nomes', {tipo, itens: itens.length}) : semMedida;
+    emLotes(itens, (x) => nomes.push(semAcento(nome(x)))).then(
+      () => {
+        fim({ok: true});
+        if (vivo) setPronto({de: itens, nomes});
+      },
+      (e) => {
+        fim({ok: false});
+        throw e;
+      },
+    );
     return () => {
       vivo = false;
     };
-  }, [itens, nome]);
+  }, [itens, nome, tipo]);
   return pronto?.de === itens ? pronto.nomes : null;
 }
 
@@ -68,16 +80,34 @@ export const BuscaTela = ({aoAbrirCanal, aoEscolher}: {aoAbrirCanal: (nome: stri
   const [canais, setCanais] = useState<Canal[]>([]);
   const [titulos, setTitulos] = useState<Titulo[]>([]);
   const acervo = useRef<Titulo[]>([]);
+  // Medição do desenho: começa antes do setTitulos e acaba quando a tela o mostrou (ou foi fechada).
+  const fimDesenho = useRef(semMedida);
+  const montada = useRef(false);
+  useEffect(() => {
+    montada.current = true;
+    return () => {
+      montada.current = false;
+      fimDesenho.current({ok: false});
+    };
+  }, []);
 
   useEffect(() => {
-    Promise.all([canaisDoSaimo().catch(() => [] as Canal[]), MinhasListas.canais()]).then(([a, b]) => setCanais([...a, ...b]));
+    Promise.all([canaisDoSaimo().catch(() => [] as Canal[]), MinhasListas.canais()]).then(([a, b]) => {
+      marcar('busca-canais-prontos', {itens: a.length + b.length});
+      setCanais([...a, ...b]);
+    });
     titulosDoSaimo()
       .catch(() => [] as Titulo[])
       .then((s) => {
         acervo.current = [...s, ...ListaVod.itens()];
+        marcar('busca-titulos-prontos', {itens: acervo.current.length});
+        if (montada.current) fimDesenho.current = medir('busca-desenho', {itens: acervo.current.length});
         setTitulos(acervo.current);
       });
   }, []);
+  useEffect(() => {
+    fimDesenho.current({ok: true});
+  }, [titulos]);
   useEffect(
     () =>
       aoComando((m) => {
@@ -92,8 +122,8 @@ export const BuscaTela = ({aoAbrirCanal, aoEscolher}: {aoAbrirCanal: (nome: stri
     const espera = setTimeout(() => setQ(semAcento(texto.trim())), 450);
     return () => clearTimeout(espera);
   }, [texto]);
-  const nomesCanais = useNomes(canais, nomeDoCanal);
-  const nomesTitulos = useNomes(titulos, nomeDoTitulo);
+  const nomesCanais = useNomes(canais, nomeDoCanal, 'canais');
+  const nomesTitulos = useNomes(titulos, nomeDoTitulo, 'titulos');
   const achadosCanais = useMemo(() => achar(canais, nomesCanais, q, 40), [q, canais, nomesCanais]);
   const achadosTitulos = useMemo(() => achar(titulos, nomesTitulos, q, 80), [q, titulos, nomesTitulos]);
 

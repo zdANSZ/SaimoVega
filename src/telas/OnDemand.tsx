@@ -11,6 +11,7 @@ import {fileirasDeAddons} from '../core/vodAddons';
 import {Addons} from '../core/addons';
 import {Enderecos} from '../core/enderecos';
 import {emLotes, folga} from '../core/lotes';
+import {medir, medirTrecho, semMedida} from '../core/medicao';
 import {Marca, Progresso} from '../core/progresso';
 import {cores, dp} from '../tema';
 
@@ -130,10 +131,12 @@ async function fileirasDoSaimo(titulos: Titulo[]): Promise<Fileira[]> {
     .map(([nome, l]) => ({nome, itens: l.slice(0, POR_FILEIRA).map((titulo) => ({titulo}))}));
 }
 
-async function montar(): Promise<Fileira[]> {
-  const cats = ListaVod.categorias();
+/** `passo.fim` é a etapa medida em curso: quem chama a encerra se der erro. */
+async function montar(passo: {fim: typeof semMedida}): Promise<Fileira[]> {
+  const cats = medirTrecho('od-categorias', {}, () => ListaVod.categorias(), (c) => ({itens: c.length}));
   const saida: Fileira[] = [];
   const doSaimo = await titulosDoSaimo().catch(() => [] as Titulo[]);
+  passo.fim = medir('od-continuar', {titulos: doSaimo.length});
   const marcas = await Progresso.continuar();
   if (marcas.length) {
     const chave = (nome: string, serie: boolean) => `${String(nome ?? '').toLowerCase()}|${serie}`;
@@ -149,9 +152,14 @@ async function montar(): Promise<Fileira[]> {
       .slice(0, 30);
     if (itens.length) saida.push({nome: 'Continuar assistindo', itens});
   }
+  passo.fim({ok: true, marcas: marcas.length});
+  passo.fim = medir('od-fileiras', {titulos: doSaimo.length});
   saida.push(...(await fileirasDoSaimo(doSaimo)));
+  passo.fim({ok: true, fileiras: saida.length});
   await folga();
+  passo.fim = medir('od-addons');
   for (const f of await fileirasDeAddons()) saida.push({nome: f.nome, itens: f.itens.slice(0, POR_FILEIRA).map((titulo) => ({titulo}))});
+  passo.fim({ok: true, fileiras: saida.length});
   for (const c of cats) saida.push({nome: c.titulo, itens: c.itens.slice(0, POR_FILEIRA).map((titulo) => ({titulo}))});
   return saida;
 }
@@ -160,12 +168,37 @@ export const OnDemand = ({aoEscolher}: {aoEscolher: (e: Escolha) => void}) => {
   const [fileiras, setFileiras] = useState<Fileira[] | null>(null);
   const [temLista, setTemLista] = useState(true);
   const lista = useRef<FlatList<Fileira>>(null);
+  // Medição do desenho: começa antes do setFileiras e acaba quando a tela as mostrou (ou foi fechada).
+  const fimDesenho = useRef(semMedida);
+  const montada = useRef(false);
+  useEffect(() => {
+    montada.current = true;
+    return () => {
+      montada.current = false;
+      fimDesenho.current({ok: false});
+    };
+  }, []);
+  useEffect(() => {
+    fimDesenho.current({ok: true});
+  }, [fileiras]);
 
   const recarregar = useCallback(async () => {
     const l = await MinhasListas.listas();
     await Enderecos.carregar();
     setTemLista(l.some((x) => x.ativa) || !!Enderecos.filmes || (await Addons.ativos()).length > 0);
-    setFileiras(await montar());
+    const passo = {fim: semMedida};
+    const fimMontar = medir('od-montar');
+    let novas: Fileira[];
+    try {
+      novas = await montar(passo);
+    } catch (e) {
+      passo.fim({ok: false});
+      fimMontar({ok: false});
+      throw e;
+    }
+    fimMontar({ok: true, fileiras: novas.length});
+    if (montada.current) fimDesenho.current = medir('od-desenho', {fileiras: novas.length});
+    setFileiras(novas);
   }, []);
 
   useEffect(() => {

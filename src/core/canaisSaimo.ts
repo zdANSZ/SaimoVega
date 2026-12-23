@@ -5,6 +5,7 @@
  */
 import {Arquivos} from './arquivos';
 import {Enderecos} from './enderecos';
+import {medir, medirTrecho, semMedida} from './medicao';
 import {buscarTexto} from './rede';
 import type {Canal, Fonte} from './minhasListas';
 
@@ -61,23 +62,33 @@ export async function canaisDoSaimo(): Promise<Canal[]> {
   const base = Enderecos.canais;
   if (!base) return [];
   if (memoria && memoria.base === base && Date.now() - memoria.em < VALIDADE) return memoria.canais;
+  let fimGravar = semMedida;
   try {
-    const canais = lerCatalogo(await buscarTexto(`${base}catalogo.txt?t=${Date.now()}`));
+    const texto = await buscarTexto(`${base}catalogo.txt?t=${Date.now()}`);
+    const canais = medirTrecho('canais-ler', {chars: texto.length}, () => lerCatalogo(texto), (c) => ({itens: c.length}));
     if (canais.length) {
       memoria = {em: Date.now(), base, canais};
-      await Arquivos.gravar(ARQUIVO, JSON.stringify(memoria));
+      const json = medirTrecho('canais-stringify', {itens: canais.length}, () => JSON.stringify(memoria), (j) => ({chars: j.length}));
+      fimGravar = medir('canais-gravar', {chars: json.length});
+      const gravou = await Arquivos.gravar(ARQUIVO, json);
+      fimGravar({ok: gravou});
       return canais;
     }
   } catch {
+    fimGravar({ok: false});
     // sem rede: o guardado
   }
+  const fimDisco = medir('canais-ler-disco');
   try {
-    const g = JSON.parse((await Arquivos.ler(ARQUIVO)) || 'null');
+    const guardado = await Arquivos.ler(ARQUIVO);
+    fimDisco({ok: guardado !== null, chars: guardado?.length ?? 0});
+    const g = medirTrecho('canais-parse-disco', {chars: guardado?.length ?? 0}, () => JSON.parse(guardado || 'null'));
     if (g && g.base === base && Array.isArray(g.canais)) {
       memoria = g;
       return g.canais;
     }
   } catch {
+    fimDisco({ok: false});
     // nada guardado
   }
   return [];

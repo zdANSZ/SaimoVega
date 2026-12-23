@@ -14,6 +14,7 @@ import {Progresso} from './progresso';
 import {Addons} from './addons';
 import {Favoritos} from './favoritos';
 import {Perfis, PRINCIPAL} from './perfis';
+import {medir} from './medicao';
 import {applyDadosSyncMerge, buildDadosSyncExport} from '../compartilhado/addonProtocol';
 
 export const CONTA_API = 'https://conta.saimo-tv.com.br';
@@ -147,7 +148,8 @@ export async function pacoteDaTv(): Promise<Obj> {
 
 /** Junta um pacote `{t:"dados"}` (da conta ou do celular pelo Connect) ao que esta TV tem. */
 export async function aplicarDados(p: Obj): Promise<void> {
-  return aplicarPacote(p);
+  const fim = medir('connect-aplicar');
+  return aplicarPacote(p).finally(() => fim());
 }
 
 /** Onde parou e favoritos de um perfil, no formato do pacote. */
@@ -304,17 +306,28 @@ export function sincronizar(forcar = false): Promise<void> {
   if (emCurso) return emCurso;
   emCurso = (async () => {
     mudar({sincronizando: true});
+    const fimTudo = medir('conta-sincronizar', {forcar});
+    let fimEtapa = medir('conta-montar');
     try {
       const pacote = await montarPacote();
       const texto = JSON.stringify(pacote);
+      fimEtapa({ok: true, chars: texto.length});
+      fimEtapa = medir('conta-rede');
       const remoto = forcar || texto !== ultimoEnviado ? await api('PUT', '/v1/dados', {dados: pacote}) : await api('GET', '/v1/dados');
+      fimEtapa({ok: true});
+      fimEtapa = medir('conta-aplicar', {dados: !!remoto?.dados});
       if (remoto?.dados) await aplicarPacote(remoto.dados);
+      fimEtapa({ok: true});
+      fimEtapa = medir('conta-remontar');
       ultimoEnviado = JSON.stringify(await montarPacote());
+      fimEtapa({ok: true});
       mudar({sincronizadaEm: Date.now(), erro: null});
       await gravarSessao();
     } catch (e) {
+      fimEtapa({ok: false});
       mudar({erro: e instanceof Error ? e.message : 'Não consegui sincronizar'});
     } finally {
+      fimTudo();
       mudar({sincronizando: false});
       emCurso = null;
     }

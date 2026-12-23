@@ -9,6 +9,7 @@
 import {Enderecos} from './enderecos';
 import {buscarTexto} from './rede';
 import {emLotes} from './lotes';
+import {marcar, medir, medirTrecho, semMedida} from './medicao';
 import type {Temporada, Titulo} from './listaVod';
 
 const VALIDADE = 30 * 60 * 1000;
@@ -59,9 +60,12 @@ async function lerBases(endereco: string): Promise<string[]> {
 
 async function lerMarcas(endereco: string): Promise<string> {
   if (marcas !== null) return marcas;
+  const fim = medir('marcas');
   try {
     marcas = `\n${await buscarTexto(`${endereco}marcas.txt`)}`;
+    fim({ok: true, chars: marcas.length});
   } catch {
+    fim({ok: false});
     marcas = ''; // sem marcas: a ordem do catálogo
   }
   return marcas;
@@ -82,11 +86,17 @@ export async function titulosDoSaimo(): Promise<Titulo[]> {
   await Enderecos.carregar();
   const endereco = Enderecos.filmes;
   if (!endereco) return [];
-  if (fichasCache && fichasCache.base === endereco && Date.now() - fichasCache.em < VALIDADE) return fichasCache.itens;
+  if (fichasCache && fichasCache.base === endereco && Date.now() - fichasCache.em < VALIDADE) {
+    marcar('fichas-cache', {itens: fichasCache.itens.length});
+    return fichasCache.itens;
+  }
+  let fimProcessar = semMedida;
   try {
     const texto = await buscarTexto(`${endereco}fichas.txt?t=${Math.floor(Date.now() / 300000)}`);
     const itens: Titulo[] = [];
-    await emLotes(texto.split('\n'), (linha) => {
+    const linhas = medirTrecho('fichas-split', {chars: texto.length}, () => texto.split('\n'), (l) => ({linhas: l.length}));
+    fimProcessar = medir('fichas-processar', {linhas: linhas.length});
+    await emLotes(linhas, (linha) => {
       if (!linha || linha[0] === '#' || linha.startsWith('capa:')) return;
       const p = linha.split('\t');
       if (p.length < 5) return;
@@ -108,8 +118,10 @@ export async function titulosDoSaimo(): Promise<Titulo[]> {
         saimo: true,
       });
     });
+    fimProcessar({ok: true, itens: itens.length});
     if (itens.length) fichasCache = {em: Date.now(), base: endereco, itens};
   } catch {
+    fimProcessar({ok: false});
     // sem rede: o que já havia
   }
   return fichasCache?.itens ?? [];

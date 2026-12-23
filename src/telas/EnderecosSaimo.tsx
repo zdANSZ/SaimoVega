@@ -4,6 +4,7 @@ import {ActivityIndicator, BackHandler, ScrollView, StyleSheet, Text, View} from
 import {TVFocusGuideView} from '@amazon-devices/react-native-kepler';
 import {BotaoFicha, Campo} from '../componentes/Controles';
 import {Enderecos, normalizar} from '../core/enderecos';
+import {medir} from '../core/medicao';
 import {buscarTexto} from '../core/rede';
 import {cores, dp} from '../tema';
 
@@ -33,11 +34,14 @@ export const EnderecosSaimo = ({aoFechar}: {aoFechar: () => void}) => {
     return () => sub.remove();
   }, [ocupado, aoFechar]);
 
-  const responde = async (base: string, arquivo: string) => {
+  const responde = async (base: string, arquivo: string, etapa: string) => {
+    const fim = medir(etapa);
     try {
       const t = await buscarTexto(`${base}${arquivo}?t=${Date.now()}`);
+      fim({ok: t.length > 0, chars: t.length});
       return t.length > 0;
     } catch {
+      fim({ok: false});
       return false;
     }
   };
@@ -49,14 +53,21 @@ export const EnderecosSaimo = ({aoFechar}: {aoFechar: () => void}) => {
     const c = normalizar(canais);
     const f = normalizar(filmes);
     const erros: string[] = [];
-    if (c && !(await responde(c, 'catalogo.txt'))) erros.push('o de canais não respondeu');
-    if (f && !(await responde(f, 'busca.txt'))) erros.push('o de filmes e séries não respondeu');
+    if (c && !(await responde(c, 'catalogo.txt', 'conferir-canais'))) erros.push('o de canais não respondeu');
+    if (f && !(await responde(f, 'busca.txt', 'conferir-filmes'))) erros.push('o de filmes e séries não respondeu');
     if (erros.length) {
       setMensagem({texto: `Não salvei: ${erros.join(' e ')}. Confira e tente de novo.`, erro: true});
       setOcupado(false);
       return;
     }
-    await Enderecos.definir(c, f);
+    const fim = medir('definir-enderecos');
+    try {
+      await Enderecos.definir(c, f);
+    } catch (e) {
+      fim({ok: false});
+      throw e;
+    }
+    fim({ok: true});
     aoFechar();
   };
 
