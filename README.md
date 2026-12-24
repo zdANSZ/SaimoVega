@@ -91,7 +91,8 @@ leitura de listas do site e das TVs. Mudou lá, copiar de novo (fora do lint).
   (`src/telas/ContaTela.tsx` + `src/core/conta.ts`: QR do `/v1/tv/pedir`, confere `/v1/tv/estado`, pacote
   `{t:"dados"}` com onde parou, endereços das listas do Saimo e Minhas listas de link; PUT/GET `/v1/dados`, a cada
   15 min e 5 min depois de mudar algo) e "Endereços das listas do Saimo" (`src/telas/EnderecosSaimo.tsx`, confere
-  `catalogo.txt`/`busca.txt` antes de salvar). Canais do Saimo: `src/core/canaisSaimo.ts` (catalogo.txt, Adulto
+  `catalogo.txt`/`indice.txt` antes de salvar, mesmo cifrado e ainda não salvo). Canais do Saimo:
+  `src/core/canaisSaimo.ts` (catalogo.txt, Adulto
   fora). Filmes e séries do Saimo: `src/core/acervoSaimo.ts` (fichas.txt; fontes de `filmes-<letra>.txt` e
   episódios de `series-<letra>[-n].txt` só ao abrir), fileiras por gênero no On Demand. Ainda sem perfis,
   favoritos e addons.

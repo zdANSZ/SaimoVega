@@ -37,7 +37,7 @@ export const EnderecosSaimo = ({aoFechar}: {aoFechar: () => void}) => {
   const responde = async (base: string, arquivo: string, etapa: string) => {
     const fim = medir(etapa);
     try {
-      const t = await buscarTexto(`${base}${arquivo}?t=${Date.now()}`);
+      const t = await buscarTexto(`${base}${arquivo}?t=${Date.now()}`, undefined, base);
       fim({ok: t.length > 0, chars: t.length});
       return t.length > 0;
     } catch {
@@ -54,9 +54,11 @@ export const EnderecosSaimo = ({aoFechar}: {aoFechar: () => void}) => {
     const f = normalizar(filmes);
     const erros: string[] = [];
     if (c && !(await responde(c, 'catalogo.txt', 'conferir-canais'))) erros.push('o de canais não respondeu');
-    if (f && !(await responde(f, 'busca.txt', 'conferir-filmes'))) erros.push('o de filmes e séries não respondeu');
+    // `indice.txt` é o obrigatório do formato e o que os outros apps testam; `busca.txt`
+    // traz o acervo inteiro e seria decifrado na thread do JS.
+    if (f && !(await responde(f, 'indice.txt', 'conferir-filmes'))) erros.push('o de filmes e séries não respondeu');
     if (erros.length) {
-      setMensagem({texto: `Não salvei: ${erros.join(' e ')}. Confira e tente de novo.`, erro: true});
+      setMensagem({texto: `Não salvei: ${erros.join(' e ')}. Nada foi alterado. Confira e tente de novo.`, erro: true});
       setOcupado(false);
       return;
     }

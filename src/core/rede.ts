@@ -8,8 +8,11 @@ function rotuloDaUrl(url: string): string {
   return base ? rotuloDaLista(url.slice(base.length)) : 'externa';
 }
 
-/** Baixa um texto (M3U ou resposta da API). Erro genérico, sem o endereço. */
-export async function buscarTexto(url: string, prazoMs = 30000): Promise<string> {
+/**
+ * Baixa um texto (M3U ou resposta da API). Erro genérico, sem o endereço.
+ * `candidata` é o endereço ainda não salvo em conferência, como no Android e no Windows.
+ */
+export async function buscarTexto(url: string, prazoMs = 30000, candidata = ''): Promise<string> {
   const lista = rotuloDaUrl(url);
   const fimLista = medir('lista', {lista});
   let fimTexto = semMedida;
@@ -19,7 +22,7 @@ export async function buscarTexto(url: string, prazoMs = 30000): Promise<string>
   let texto = '';
   try {
     // Os endereços do Saimo podem ser cifrados; o resto segue pelo fetch comum.
-    const cifrado = await lerCifrado(url, [Enderecos.canais, Enderecos.filmes]);
+    const cifrado = await lerCifrado(url, [candidata, Enderecos.canais, Enderecos.filmes]);
     if (!cifrado) via = 'comum';
     const r = cifrado ?? (await fetch(url, {signal: ctrl.signal}));
     if (!r.ok) throw new Error();
